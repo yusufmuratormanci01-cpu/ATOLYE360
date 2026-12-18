@@ -160,6 +160,7 @@ try {
         !mainApplication.includes('ReactNativeHostWrapper.createReactHost')) {
       throw new Error('Bu Expo MainApplication.kt şablonu JSC runtime otomatik uyarlamasıyla eşleşmiyor; güvenli derleme durduruldu.');
     }
+
     const imports = [
       'import com.facebook.react.bridge.JavaScriptExecutorFactory',
       'import com.facebook.react.modules.systeminfo.AndroidInfoHelpers',
@@ -167,19 +168,22 @@ try {
       'import io.github.reactnativecommunity.javascriptcore.JSCExecutorFactory',
       'import io.github.reactnativecommunity.javascriptcore.JSCRuntimeFactory'
     ];
-    const packageEnd = mainApplication.indexOf('\\n');
+    const packageEnd = mainApplication.indexOf('\n');
+    if (packageEnd < 0) throw new Error('MainApplication.kt package satırı bulunamadı.');
     mainApplication = mainApplication.slice(0, packageEnd + 1) +
-      imports.filter(line => !mainApplication.includes(line)).join('\\n') +
-      '\\n' + mainApplication.slice(packageEnd + 1);
+      imports.filter(line => !mainApplication.includes(line)).join('\n') +
+      '\n' + mainApplication.slice(packageEnd + 1);
 
-    const hermesFlag = /(override val isHermesEnabled: Boolean = BuildConfig\\.IS_HERMES_ENABLED)/;
-    if (!hermesFlag.test(mainApplication)) {
-      throw new Error('MainApplication.kt içinde React Native Hermes bayrağı bulunamadı; JSC runtime güvenle bağlanamadı.');
+    const hostBodyAnchor = '        override val isNewArchEnabled: Boolean = BuildConfig.IS_NEW_ARCHITECTURE_ENABLED';
+    if (!mainApplication.includes(hostBodyAnchor)) {
+      throw new Error('MainApplication.kt içinde React Native host ekleme noktası bulunamadı.');
     }
-    mainApplication = mainApplication.replace(hermesFlag,
-      '$1\\n\\n        override fun getJavaScriptExecutorFactory(): JavaScriptExecutorFactory =\\n          JSCExecutorFactory(packageName, AndroidInfoHelpers.getFriendlyDeviceName())');
+    mainApplication = mainApplication.replace(hostBodyAnchor,
+      '        override fun getJavaScriptExecutorFactory(): JavaScriptExecutorFactory =\\n' +
+      '          JSCExecutorFactory(packageName, AndroidInfoHelpers.getFriendlyDeviceName())\\n\\n' +
+      hostBodyAnchor);
 
-    const hostFactory = /ReactNativeHostWrapper\\.createReactHost\\(\\s*applicationContext\\s*,\\s*reactNativeHost\\s*\\)/;
+    const hostFactory = /ReactNativeHostWrapper\.createReactHost\(\s*applicationContext\s*,\s*reactNativeHost\s*\)/;
     if (!hostFactory.test(mainApplication)) {
       throw new Error('MainApplication.kt ReactHost oluşturucusu beklenen Expo biçiminde değil.');
     }
