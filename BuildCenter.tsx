@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, AppState, Pressable, StyleSheet, Text, View, Platform } from 'react-native';
+import { ActivityIndicator, Alert, Animated, AppState, Pressable, ScrollView, StyleSheet, Text, View, Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
@@ -7,7 +7,7 @@ import { requireNativeModule } from 'expo-modules-core';
 import buildEngine from './build-local/build-engine.json';
 
 type TermuxBridgeNative = {
-  startBuild(requestJson: string, buildScript: string): Promise<{ status: string; workspacePath: string }>;
+  startBuild(requestJson: string, buildScript: string, approved: boolean): Promise<{ status: string; workspacePath: string }>;
   getBuildStatus(): Promise<{ status: string; message: string; log: string; startedAt: number; updatedAt: number }>;
   collectApk(): Promise<string>;
 };
@@ -156,7 +156,7 @@ export default function BuildCenter({ projects, root }: Props) {
   const [termuxBuilding, setTermuxBuilding] = useState(false);
   const [termuxBuildStatus, setTermuxBuildStatus] = useState('');
   const [termuxBuildStartedAt, setTermuxBuildStartedAt] = useState(0);
-  const [termuxBuildLog, setTermuxBuildLog] = useState('');
+  const [termuxBuildLog, setTermuxBuildLog] = useState('');\n  const [termuxBuildMessage, setTermuxBuildMessage] = useState('');
   const [clockNow, setClockNow] = useState(Date.now());
   const [buildHistory, setBuildHistory] = useState<number[]>([]);
   const historyUri = (FileSystem.documentDirectory || '') + 'atolye360/build-duration-history.json';
@@ -238,7 +238,19 @@ export default function BuildCenter({ projects, root }: Props) {
   };
 
 
-  const startTermuxBuild = async () => {
+  const startTermuxBuild = () => {
+    if (!selected) return;
+    Alert.alert(
+      'Termux dosya yazma onayı',
+      'Bu derleme için derleme paketi, derleme betiği, günlük ve durum dosyaları İndirilenler/ATOLYE360 klasörüne yazılacak. APK çıktısı da bu klasöre kaydedilecek. Mevcut proje kaynak dosyaları değiştirilmeyecek. Bu işlemi onaylıyor musun?',
+      [
+        { text: 'Vazgeç', style: 'cancel' },
+        { text: 'Onayla ve derle', onPress: () => { void runApprovedTermuxBuild(); } }
+      ]
+    );
+  };
+
+  const runApprovedTermuxBuild = async () => {
     if (!selected) return;
     if (Platform.OS !== 'android') {
       Alert.alert('Android gerekli', 'Yerel APK derlemesi yalnızca Android cihazda çalışır.');
@@ -447,10 +459,13 @@ export default function BuildCenter({ projects, root }: Props) {
           <Text style={s.consoleStatus}>{termuxBuilding ? (remainingSeconds === null ? 'Kalan süre: İlk derleme olduğu için henüz hesaplanamıyor.' : `Tahmini kalan süre: ${formatDuration(remainingSeconds)} (geçmiş ortalamaya göre)`) : 'Tahmin, başarılı derlemelerden öğrenilir.'}</Text>
         </View>
         <View style={s.consoleCard}>
-          <Text style={s.consoleTitle}>TERMUX CANLI KONSOL</Text>
-          <Text style={s.consoleMeta}>Gerçek komut çıktısı · Son 12.000 karakter</Text>
-          <Text selectable style={s.consoleText}>{termuxBuildLog || 'Termux çıktısı henüz alınmadı. Derleme başlatıldığında komutlar ve hata kayıtları burada görünecek.'}</Text>
-          {termuxBuildStatus ? <Text style={s.consoleStatus}>Durum: {termuxBuildStatus}</Text> : null}
+          <Text style={s.consoleTitle}>TERMUX CANLI İZLEME</Text>
+          <Text style={s.consoleMeta}>Gerçek durum: {termuxBuildStatus || 'Henüz başlatılmadı'}</Text>
+          {termuxBuildMessage ? <Text style={s.consoleStatus}>{termuxBuildMessage}</Text> : null}
+          <ScrollView style={s.consoleScroll} nestedScrollEnabled>
+            <Text selectable style={s.consoleText}>{termuxBuildLog || 'Termux çıktısı henüz alınmadı. Derleme başlatıldığında gerçek komut ve hata kayıtları burada akacak. Metne uzun basarak kopyalayabilirsin.'}</Text>
+          </ScrollView>
+          <Text style={s.consoleMeta}>Hata oluşursa yukarıdaki metne uzun basıp Tümünü seç → Kopyala yapabilirsin.</Text>
         </View>
         <Pressable style={[s.secondary,(busy || !selected || errors.length > 0) && s.disabled]} onPress={exportLocalPackage} disabled={busy || !selected || errors.length > 0}><Text style={s.primaryText}>Derleme paketini elle dışa aktar (yedek)</Text></Pressable>
       </View>
@@ -492,7 +507,7 @@ const s = StyleSheet.create({
   consoleCard:{backgroundColor:'rgba(0,8,3,0.98)',borderRadius:3,padding:13,borderWidth:1,borderColor:'#00FF66',borderLeftWidth:3,gap:8,shadowColor:'#00FF66',shadowOpacity:0.28,shadowRadius:12,elevation:5},
   consoleTitle:{color:'#66FF99',fontSize:13,fontWeight:'900',letterSpacing:1},
   consoleMeta:{color:'#7F9BB1',fontSize:10},
-  consoleText:{color:'#B8F7C4',fontSize:10,lineHeight:17,fontFamily:Platform.OS === 'android' ? 'monospace' : 'Courier'},
+  consoleScroll:{height:260,maxHeight:260,borderRadius:7,backgroundColor:'#020B06',padding:8},\n  consoleText:{color:'#B8F7C4',fontSize:10,lineHeight:17,fontFamily:Platform.OS === 'android' ? 'monospace' : 'Courier'},
   consoleStatus:{color:'#8DD2FF',fontSize:11,fontWeight:'800'},
   error:{color:'#FFB6A8',fontSize:11,lineHeight:16},
   ok:{color:'#66FF99',fontSize:11,fontWeight:'800'},
