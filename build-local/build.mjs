@@ -83,9 +83,12 @@ try {
   // Termux defaults: make the already-installed Android/Java toolchain explicit.
   const termuxPrefix = process.env.PREFIX;
   const homeDir = process.env.HOME || '';
-  if (!process.env.JAVA_HOME && termuxPrefix) {
+  if (termuxPrefix) {
     const java17 = path.join(termuxPrefix, 'lib', 'jvm', 'java-17-openjdk');
     try { await fs.access(path.join(java17, 'bin', 'javac')); process.env.JAVA_HOME = java17; } catch {}
+  }
+  if (process.env.JAVA_HOME) {
+    process.env.PATH = path.join(process.env.JAVA_HOME, 'bin') + path.delimiter + (process.env.PATH || '');
   }
   if (!process.env.ANDROID_HOME && !process.env.ANDROID_SDK_ROOT && homeDir) {
     const localSdk = path.join(homeDir, 'android-sdk');
@@ -106,7 +109,6 @@ try {
   app.expo.newArchEnabled = true;
   await fs.writeFile(path.join(root, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
   await fs.writeFile(path.join(root, 'app.json'), JSON.stringify(app, null, 2) + '\n');
-  if (!termuxPrefix) throw new Error('Termux PREFIX ortam değişkeni bulunamadı.');
   await fs.access(path.join(sdkRoot, 'platforms', 'android-36', 'android.jar')).catch(() => {
     throw new Error('Android SDK Platform 36 bulunamadı.');
   });
