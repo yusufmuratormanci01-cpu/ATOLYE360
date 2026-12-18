@@ -368,11 +368,11 @@ export default function App() {
                 <Image source={{ uri: MATRIX_HERO_IMAGE }} style={s.matrixHeroImage} resizeMode="cover" />
                 <View style={s.matrixHeroShade} />
                 <View style={s.matrixHeroContent}>
-                  <Text style={s.matrixEyebrow}>◈ MATRIX EDITION · v3.3.0</Text>
+                  <Text style={s.matrixEyebrow}>◈ MATRIX EDITION · v3.4.0</Text>
                   <Text style={s.matrixHeroTitle}>ATÖLYE360</Text>
                   <Text style={s.matrixHeroSub}>KODUNU ÜRET. SINIRLARI AŞ.</Text>
                   <Text style={s.matrixHeroBody}>Projelerini yönet. Kaynaklarını geliştir. Android uygulamanı üret.</Text>
-                  <View style={s.heroStats}><View><Text style={s.statValue}>{projects.length}</Text><Text style={s.statLabel}>PROJE</Text></View><View><Text style={s.statValue}>3.3.0</Text><Text style={s.statLabel}>SÜRÜM</Text></View><View><Text style={s.statValue}>YEREL</Text><Text style={s.statLabel}>KAYNAK</Text></View></View>
+                  <View style={s.heroStats}><View><Text style={s.statValue}>{projects.length}</Text><Text style={s.statLabel}>PROJE</Text></View><View><Text style={s.statValue}>3.4.0</Text><Text style={s.statLabel}>SÜRÜM</Text></View><View><Text style={s.statValue}>YEREL</Text><Text style={s.statLabel}>KAYNAK</Text></View></View>
                 </View>
               </View>
               <View style={s.sectionHeader}><Text style={s.sectionTitle}>Projelerim</Text><Text style={s.sectionMeta}>{projects.length} kayıt</Text></View>
@@ -428,7 +428,7 @@ export default function App() {
           {screen === 'settings' && (
             <>
               <View style={s.hero}><Text style={s.heroEyebrow}>SİSTEM BİLGİSİ</Text><Text style={s.heroTitle}>ATÖLYE360</Text><Text style={s.heroBody}>Yerel öncelikli mobil yazılım atölyesi.</Text></View>
-              <View style={s.settingRow}><Text style={s.settingTitle}>Uygulama sürümü</Text><Text style={s.settingValue}>1.4.6</Text></View>
+              <View style={s.settingRow}><Text style={s.settingTitle}>Uygulama sürümü</Text><Text style={s.settingValue}>3.4.0</Text></View>
               <View style={s.settingRow}><Text style={s.settingTitle}>Depolama modeli</Text><Text style={s.settingValue}>Cihaz içi özel alan</Text></View>
               <View style={s.settingRow}><Text style={s.settingTitle}>Proje veritabanı</Text><Text style={s.settingValue}>SQLite</Text></View>
               <View style={s.settingRow}><Text style={s.settingTitle}>Derleme yaklaşımı</Text><Text style={s.settingValue}>Hibrit (yerel + bulut)</Text></View>
