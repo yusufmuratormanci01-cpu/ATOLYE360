@@ -211,24 +211,7 @@ try {
     ndkReady = metadata.includes('31.0.16996043');
   } catch {}
   if (!ndkReady) {
-    const archive = path.join(process.env.TMPDIR || '/data/data/com.termux/files/usr/tmp', 'android-ndk-r31-beta1-linux-arm64.zip');
-    await fs.mkdir(path.dirname(archive), { recursive: true });
-    console.log('Linux ARM64 host destekli Android NDK r31 beta1 indiriliyor (yaklaşık 687 MB).');
-    await run('curl', ['-L', '--fail', '--retry', '3', '--output', archive,
-      'https://dl.google.com/android/repository/android-ndk-r31-beta1-linux-arm64.zip'], root);
-    await run('bash', ['-lc',
-      'echo "be1d2d5505fcee614bb81e43b77abf06b8751be3  ' + archive + '" | sha1sum -c -'], root);
-    const extractDir = path.join(path.dirname(archive), 'ndk-r31-extract');
-    await fs.rm(extractDir, { recursive: true, force: true });
-    await fs.mkdir(extractDir, { recursive: true });
-    await run('unzip', ['-q', archive, '-d', extractDir], root);
-    const extracted = path.join(extractDir, 'android-ndk-r31-beta1');
-    await fs.access(path.join(extracted, 'toolchains', 'llvm', 'prebuilt', 'linux-arm64', 'bin', 'clang'));
-    await fs.rm(ndkDir, { recursive: true, force: true });
-    await fs.mkdir(path.dirname(ndkDir), { recursive: true });
-    await fs.rename(extracted, ndkDir);
-    await fs.rm(extractDir, { recursive: true, force: true });
-    await fs.rm(archive, { force: true });
+    fail('NDK ' + ndkVersion + ' kurulu veya eksiksiz değil. Güvenlik gereği hiçbir NDK sürümü otomatik indirilmeyecek. Termux NDK 31 kurulumunu tamamla ve yeniden dene.');
   }
   // Persist the selected NDK for future Termux shells, matching the manual setup.
   process.env.ANDROID_NDK_HOME = ndkDir;
