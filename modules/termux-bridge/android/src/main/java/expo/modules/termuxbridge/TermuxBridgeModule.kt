@@ -20,7 +20,8 @@ class TermuxBridgeModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("TermuxBridge")
 
-    AsyncFunction("startBuild") { requestJson: String, buildScript: String, approved: Boolean ->\n      if (!approved) throw SecurityException("Kullanıcı onayı olmadan ATÖLYE360 derleme dosyalarına yazılamaz.")
+    AsyncFunction("startBuild") { requestJson: String, buildScript: String, approved: Boolean ->
+      if (!approved) throw SecurityException("Kullanıcı onayı olmadan ATÖLYE360 derleme dosyalarına yazılamaz.")
       val context = appContext.reactContext ?: throw IllegalStateException("Android bağlamı bulunamadı.")
       val activity = appContext.currentActivity ?: throw IllegalStateException("ATÖLYE360 ekranı bulunamadı. Uygulamayı açıp derlemeyi yeniden başlat.")
       if (activity.isFinishing || activity.isDestroyed) throw IllegalStateException("ATÖLYE360 henüz ön plana dönmedi. Uygulamayı açıp yeniden dene.")
