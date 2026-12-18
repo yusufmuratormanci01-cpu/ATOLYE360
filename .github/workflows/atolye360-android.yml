@@ -78,14 +78,25 @@ jobs:
             "gradle-8.14.3-bin.zip",
             "--max-workers=1",
             "build-gradle.log",
-            "build-status.json",\n            "Onayla ve derle",\n            "consoleScroll",\n            "if (!approved)"
+            "build-status.json"
           ];
           const missing = required.filter(value => !source.includes(value));
           if (missing.length) {
             console.error("Missing permanent Termux fixes:", missing.join(", "));
             process.exit(1);
           }
-          console.log("All permanent Termux build-fix markers are present.");
+          const ui = fs.readFileSync('BuildCenter.tsx', 'utf8');
+          const native = fs.readFileSync('modules/termux-bridge/android/src/main/java/expo/modules/termuxbridge/TermuxBridgeModule.kt', 'utf8');
+          const uiRequired = ["Onayla ve derle", "consoleScroll", "height:260", "selectable"];
+          const nativeRequired = ["if (!approved)", "takeLast(50000)"];
+          const uiMissing = uiRequired.filter(value => !ui.includes(value));
+          const nativeMissing = nativeRequired.filter(value => !native.includes(value));
+          if (uiMissing.length || nativeMissing.length) {
+            console.error("Missing UI checks:", uiMissing.join(", "));
+            console.error("Missing native checks:", nativeMissing.join(", "));
+            process.exit(1);
+          }
+          console.log("Termux build fixes, explicit write approval and fixed live console are present.");
           NODE
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install --non-interactive
