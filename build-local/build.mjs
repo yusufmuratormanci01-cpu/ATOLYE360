@@ -325,7 +325,9 @@ try {
     if (index > 0 && !line.trimStart().startsWith('#')) properties.set(line.slice(0, index), line.slice(index + 1));
   }
   properties.set('sdk.dir', sdkRoot);
-  properties.set('ndk.dir', ndkDir);
+  // NDK is configured through android.ndkPath in the root Gradle build.
+  // Android Gradle rejects having both android.ndkPath and local.properties ndk.dir.
+  properties.delete('ndk.dir');
   await fs.writeFile(localPropertiesPath, [...properties].map(([key, value]) => key + '=' + value).join('\n') + '\n');
 
   // Fail before Gradle if Expo's settings plugin/autolinking was not generated.
