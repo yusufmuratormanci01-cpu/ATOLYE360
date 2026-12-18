@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 
 const input = process.argv[2];
@@ -56,9 +57,20 @@ try {
   if (request.format !== 'ATOLYE360_BUILD_REQUEST_V1' || request.target !== 'android') fail('Geçersiz ATÖLYE360 derleme paketi.');
   if (!['apk','aab'].includes(request.profile)) fail('Derleme profili apk veya aab olmalı.');
   if (!Array.isArray(request.files) || request.files.length < 2 || request.files.length > 400) fail('Dosya sayısı sınır dışında.');
-  const root = path.resolve('atolye360-local-build', String(request.id || Date.now()).replace(/[^a-zA-Z0-9_-]/g, ''));
-  await fs.rm(root, { recursive: true, force: true });
+  // Persistent, isolated workspace per project: retain npm and native build caches.
+  const projectKey = String(request.project?.id || request.id || Date.now()).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
+  if (!projectKey) fail('Proje kimliği geçersiz.');
+  const root = path.resolve('atolye360-local-build', 'projects', projectKey);
   await fs.mkdir(root, { recursive: true });
+  const manifestPath = path.join(root, '.atolye360-source-manifest.json');
+  let previousManifest = [];
+  try { previousManifest = JSON.parse(await fs.readFile(manifestPath, 'utf8')); } catch {}
+  if (!Array.isArray(previousManifest)) previousManifest = [];
+  const incomingPaths = new Set(request.files.map(file => file.path));
+  for (const oldPath of previousManifest) {
+    if (typeof oldPath !== 'string' || incomingPaths.has(oldPath) || !safePath(oldPath)) continue;
+    await fs.rm(path.resolve(root, oldPath), { force: true }).catch(() => {});
+  }
   let total = 0;
   const seen = new Set();
   for (const file of request.files) {
@@ -72,10 +84,11 @@ try {
     const target = path.resolve(root, file.path);
     if (!target.startsWith(root + path.sep)) fail('Dosya yolu çalışma klasörü dışına çıkıyor.');
     await fs.mkdir(path.dirname(target), { recursive: true });
-    await fs.writeFile(target, data, { flag: 'wx' });
+    await fs.writeFile(target, data);
     seen.add(file.path);
   }
   if (!seen.has('package.json') || !seen.has('app.json')) fail('package.json ve app.json zorunludur.');
+  await fs.writeFile(manifestPath, JSON.stringify([...seen].sort()));
   const pkg = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
   const app = JSON.parse(await fs.readFile(path.join(root, 'app.json'), 'utf8'));
   if (!pkg.dependencies?.expo || !app.expo?.android?.package) fail('Expo bağımlılığı veya Android paket kimliği eksik.');
@@ -129,14 +142,31 @@ try {
   }
   console.log('\\nATÖLYE360 yerel derleme başladı: ' + (request.project?.name || 'Proje'));
   console.log('Kaynaklar bu cihazda işlenir; GitHub Actions veya uzak derleme sunucusu kullanılmaz.\\n');
-  await setStatus('installing', 'Proje bağımlılıkları kuruluyor.');
-  await run('npm', ['install', '--no-audit', '--no-fund'], root);
-  await setStatus('prebuild', 'Android proje dosyaları hazırlanıyor.');
+  const hash = value => createHash('sha256').update(value).digest('hex');
+  const packageLockPath = path.join(root, 'package-lock.json');
+  const packageFingerprint = hash(await fs.readFile(path.join(root, 'package.json')) + '\\n' + await fs.readFile(packageLockPath, 'utf8').catch(() => ''));
+  const cachePath = path.join(root, '.atolye360-build-cache.json');
+  let buildCache = {};
+  try { buildCache = JSON.parse(await fs.readFile(cachePath, 'utf8')); } catch {}
   const expoCli = path.join(root, 'node_modules', 'expo', 'bin', 'cli');
+  let dependenciesReady = false;
+  try { await fs.access(expoCli); dependenciesReady = buildCache.packageFingerprint === packageFingerprint; } catch {}
+  if (!dependenciesReady) {
+    await setStatus('installing', 'Bağımlılıklar değişti; npm install çalıştırılıyor.');
+    await run('npm', ['install', '--no-audit', '--no-fund', '--prefer-offline'], root);
+  } else console.log('Bağımlılıklar değişmedi; npm install atlandı.');
+  await setStatus('prebuild', 'Android yapılandırması kontrol ediliyor.');
   await fs.access(expoCli).catch(() => {
     throw new Error('Expo CLI kurulamadı: node_modules/expo/bin/cli bulunamadı. npm install çıktısını build.log içinde kontrol et.');
   });
-  await run(process.execPath, [expoCli, 'prebuild', '--platform', 'android', '--non-interactive'], root);
+  const nativeFingerprint = hash(await fs.readFile(path.join(root, 'app.json')) + '\\n' + packageFingerprint);
+  let nativeReady = false;
+  try { await fs.access(path.join(root, 'android', 'gradlew')); nativeReady = buildCache.nativeFingerprint === nativeFingerprint; } catch {}
+  if (!nativeReady) {
+    await run(process.execPath, [expoCli, 'prebuild', '--platform', 'android', '--non-interactive'], root);
+  } else console.log('Android yapılandırması değişmedi; Expo prebuild atlandı.');
+  buildCache = { packageFingerprint, nativeFingerprint };
+  await fs.writeFile(cachePath, JSON.stringify(buildCache, null, 2));
   const android = path.join(root, 'android');
 
   // The community JSC package requires explicit runtime-factory wiring on RN 0.81.
@@ -357,6 +387,10 @@ try {
       ? gradleConfig.replace(pattern, line)
       : gradleConfig + (gradleConfig && !gradleConfig.endsWith('\n') ? '\n' : '') + line + '\n';
   };
+  setGradleProperty('org.gradle.daemon', 'true');
+  setGradleProperty('org.gradle.caching', 'true');
+  setGradleProperty('org.gradle.workers.max', '1');
+  setGradleProperty('org.gradle.parallel', 'false');
   setGradleProperty('newArchEnabled', 'true');
   setGradleProperty('hermesEnabled', 'false');
   setGradleProperty('useThirdPartyJSC', 'true');
@@ -384,7 +418,7 @@ try {
   await setStatus('building', 'Gradle APK derlemesi çalışıyor.');
   const gradleLog = path.join(root, 'build-gradle.log');
   await fs.writeFile(gradleLog, 'ATÖLYE360 Gradle build log\\n');
-  await run('bash', [gradle, task, '--no-daemon', '--max-workers=1', '--no-parallel', '--console=plain', '--stacktrace',
+  await run('bash', [gradle, task, '--build-cache', '--max-workers=1', '--no-parallel', '--console=plain', '--stacktrace',
     '-Dorg.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8',
     '-Pkotlin.compiler.execution.strategy=in-process'], android, {}, gradleLog);
   const artifact = request.profile === 'apk'
