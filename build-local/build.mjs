@@ -382,9 +382,25 @@ try {
   await setStatus('building', 'Gradle APK derlemesi çalışıyor.');
   const gradleLog = path.join(root, 'build-gradle.log');
   await fs.writeFile(gradleLog, 'ATÖLYE360 Gradle build log\\n');
-  await run('bash', [gradle, task, '--no-daemon', '--max-workers=1', '--no-parallel', '--console=plain', '--stacktrace',
-    '-Dorg.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8',
-    '-Pkotlin.compiler.execution.strategy=in-process'], android, {}, gradleLog);
+  let buildSucceeded = false;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await setStatus('building', 'Gradle derlemesi çalışıyor. Deneme ' + attempt + '/3.');
+      await run('bash', [gradle, task, '--no-daemon', '--max-workers=1', '--no-parallel', '--console=plain', '--stacktrace',
+        '-Dorg.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8',
+        '-Pkotlin.compiler.execution.strategy=in-process'], android, {}, gradleLog);
+      buildSucceeded = true;
+      break;
+    } catch (error) {
+      const logText = await fs.readFile(gradleLog, 'utf8').catch(() => '');
+      const transient = /(429|502|503|504|timed out|Could not GET|Could not HEAD|Could not resolve|Connection reset|UnknownHostException|temporarily unavailable|Read timed out)/i.test(logText);
+      if (!transient || attempt === 3) throw error;
+      console.warn('Geçici ağ/depo hatası. ' + (attempt + 1) + '. denemeden önce bekleniyor.');
+      await setStatus('retrying', 'Geçici depo bağlantı hatası; otomatik yeniden deneme ' + (attempt + 1) + '/3.', { retryAttempt: attempt + 1 });
+      await new Promise(resolve => setTimeout(resolve, attempt * 15000));
+    }
+  }
+  if (!buildSucceeded) fail('Gradle derlemesi üç denemede tamamlanamadı.');
   const artifact = request.profile === 'apk'
     ? path.join(android, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk')
     : path.join(android, 'app', 'build', 'outputs', 'bundle', 'release', 'app-release.aab');

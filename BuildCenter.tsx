@@ -5,6 +5,7 @@ import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { requireNativeModule } from 'expo-modules-core';
 import buildEngine from './build-local/build-engine.json';
+import BuildDiagnostics from './BuildDiagnostics';
 
 type TermuxBridgeNative = {
   startBuild(requestJson: string, buildScript: string, approved: boolean): Promise<{ status: string; workspacePath: string }>;
@@ -169,7 +170,7 @@ export default function BuildCenter({ projects, root }: Props) {
 
   useEffect(() => {
     TermuxBridge.getBuildStatus().then(result => {
-      if (['running','installing','prebuild','building'].includes(result.status)) {
+      if (['running','installing','prebuild','building','retrying'].includes(result.status)) {
         setTermuxBuildStatus(result.status);
         setTermuxBuildLog(result.log || '');
         setTermuxBuildStartedAt(result.startedAt || Date.now());
@@ -400,7 +401,7 @@ export default function BuildCenter({ projects, root }: Props) {
       const report = {
         format:'ATOLYE360_DIAGNOSTIC_REPORT_V2',
         generatedAt:new Date().toISOString(),
-        app:{name:'ATÖLYE360',version:'1.4.6',package:'com.atolye360.workshop'},
+        app:{name:'ATÖLYE360',version:'3.1.0',package:'com.atolye360.workshop'},
         project:{id:selected.id,name:selected.name},
         build:{profile,termuxStatus:termuxBuildStatus,startedAt:termuxBuildStartedAt || null,elapsedSeconds:termuxBuildStartedAt ? Math.max(0,Math.floor((Date.now()-termuxBuildStartedAt)/1000)) : null},
         summary:{scannedFiles:collected.length,errors:config.errors.length + source.errors.length,warnings:source.warnings.length,consoleCharacters:Math.min(termuxBuildLog.length,30000)},
@@ -467,6 +468,7 @@ export default function BuildCenter({ projects, root }: Props) {
             <Text selectable style={s.consoleText}>{termuxBuildLog || 'Termux çıktısı henüz alınmadı. Derleme başlatıldığında gerçek komut ve hata kayıtları burada akacak. Metne uzun basarak kopyalayabilirsin.'}</Text>
           </ScrollView>
           <Text style={s.consoleMeta}>Hata oluşursa yukarıdaki metne uzun basıp Tümünü seç → Kopyala yapabilirsin.</Text>
+          <BuildDiagnostics log={termuxBuildLog} />
         </View>
         <Pressable style={[s.secondary,(busy || !selected || errors.length > 0) && s.disabled]} onPress={exportLocalPackage} disabled={busy || !selected || errors.length > 0}><Text style={s.primaryText}>Derleme paketini elle dışa aktar (yedek)</Text></Pressable>
       </View>
@@ -510,9 +512,9 @@ const s = StyleSheet.create({
   consoleMeta:{color:'#7F9BB1',fontSize:10},
   consoleScroll:{height:260,maxHeight:260,borderRadius:7,backgroundColor:'#020B06',padding:8},
   consoleText:{color:'#B8F7C4',fontSize:10,lineHeight:17,fontFamily:Platform.OS === 'android' ? 'monospace' : 'Courier'},
-  consoleStatus:{color:'#8DD2FF',fontSize:11,fontWeight:'800'},
+  consoleStatus:{color:'#00FF66',fontSize:11,fontWeight:'800'},
   error:{color:'#FFB6A8',fontSize:11,lineHeight:16},
   ok:{color:'#66FF99',fontSize:11,fontWeight:'800'},
-  status:{color:'#8DD2FF',fontSize:10,fontWeight:'800'},
+  status:{color:'#00FF66',fontSize:10,fontWeight:'800'},
   foot:{color:'#728CA3',fontSize:10,lineHeight:16}
 });

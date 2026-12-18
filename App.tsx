@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable,
+  ActivityIndicator, Alert, AppState, KeyboardAvoidingView, Modal, Platform, Pressable,
   ScrollView, StyleSheet, Text, TextInput, View
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -12,11 +12,12 @@ import * as DocumentPicker from 'expo-document-picker';
 import LocalAIBridge from './LocalAIBridge';
 import LocalVersionHistory from './LocalVersionHistory';
 import BuildCenter from './BuildCenter';
+import SystemMonitorScreen from './SystemMonitor';
 import { WebView } from 'react-native-webview';
 
 type Project = { id: string; name: string; description: string; created_at: string; updated_at: string };
 type FileEntry = { name: string; uri: string; size?: number };
-type Screen = 'projects' | 'files' | 'backup' | 'settings' | 'bridge' | 'build';
+type Screen = 'projects' | 'files' | 'backup' | 'settings' | 'bridge' | 'build' | 'system';
 
 const ROOT = (FileSystem.documentDirectory || '') + 'atolye360/';
 const STARTER = `// ATÖLYE360 project starter
@@ -76,6 +77,31 @@ export default function App() {
   const [busy, setBusy] = useState(true);
   const [working, setWorking] = useState(false);
   const [notice, setNotice] = useState('Projelerin cihazında saklanır.');
+
+  const autoBackup = useCallback(async () => {
+    if (!db) return;
+    try {
+      const allProjects = await db.getAllAsync<Project>('SELECT * FROM projects ORDER BY name');
+      const payload = [];
+      for (const project of allProjects) {
+        const projectFiles = await collectProjectFiles(ROOT + project.id + '/');
+        payload.push({ project, files: projectFiles });
+      }
+      const backupDir = ROOT + 'backups/';
+      await FileSystem.makeDirectoryAsync(backupDir, { intermediates: true });
+      const backup = { format: 'ATOLYE360_BACKUP_V2', exportedAt: new Date().toISOString(), automatic: true, projects: payload };
+      await FileSystem.writeAsStringAsync(backupDir + 'auto-latest.json', JSON.stringify(backup));
+    } catch (error) {
+      console.warn('ATÖLYE360 otomatik yedekleme:', error);
+    }
+  }, [db]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state !== 'active') void autoBackup();
+    });
+    return () => sub.remove();
+  }, [autoBackup]);
 
   const ensureStorage = useCallback(async () => {
     if (!FileSystem.documentDirectory) throw new Error('Cihazın yerel dosya alanına erişilemiyor.');
@@ -161,6 +187,7 @@ export default function App() {
       setModal(null);
       await refreshProjects(db);
       setNotice(name + ' projesi oluşturuldu.');
+      await autoBackup();
     } catch (error: any) {
       Alert.alert('Proje oluşturulamadı', error?.message || 'Bilinmeyen hata.');
     } finally { setWorking(false); }
@@ -179,6 +206,7 @@ export default function App() {
       setModal(null);
       await loadFiles(activeProject);
       setNotice(name + ' oluşturuldu.');
+      await autoBackup();
     } catch (error: any) {
       Alert.alert('Dosya oluşturulamadı', error?.message || 'Bilinmeyen hata.');
     } finally { setWorking(false); }
@@ -204,6 +232,7 @@ export default function App() {
     try {
       await FileSystem.writeAsStringAsync(editingFile.uri, editorText);
       setNotice(editingFile.name + ' kaydedildi.');
+      await autoBackup();
       setEditingFile(null);
       if (activeProject) await loadFiles(activeProject);
     } catch (error: any) {
@@ -286,9 +315,9 @@ export default function App() {
     ]);
   };
 
-  const title = useMemo(() => previewHtml !== null ? previewTitle : editingFile ? editingFile.name : screen === 'projects' ? 'Projelerim' : screen === 'files' ? activeProject?.name || 'Dosyalar' : screen === 'backup' ? 'Yedekleme' : screen === 'bridge' ? 'Yapay Zekâ Köprüsü' : screen === 'build' ? 'Derleme Merkezi' : 'Ayarlar', [previewHtml, previewTitle, editingFile, screen, activeProject]);
+  const title = useMemo(() => previewHtml !== null ? previewTitle : editingFile ? editingFile.name : screen === 'projects' ? 'Projelerim' : screen === 'files' ? activeProject?.name || 'Dosyalar' : screen === 'backup' ? 'Yedekleme' : screen === 'bridge' ? 'Yapay Zekâ Köprüsü' : screen === 'build' ? 'Derleme Merkezi' : screen === 'system' ? 'Sistem Monitörü' : 'Ayarlar', [previewHtml, previewTitle, editingFile, screen, activeProject]);
 
-  if (busy) return <SafeAreaView style={s.center}><StatusBar style="light"/><ActivityIndicator size="large" color="#64B5F6"/><Text style={s.muted}>ATÖLYE360 hazırlanıyor…</Text></SafeAreaView>;
+  if (busy) return <SafeAreaView style={s.center}><StatusBar style="light"/><ActivityIndicator size="large" color="#00FF66"/><Text style={s.muted}>ATÖLYE360 hazırlanıyor…</Text></SafeAreaView>;
 
   return (
     <SafeAreaView style={s.safe}>
@@ -297,7 +326,7 @@ export default function App() {
         <View style={s.brandMark}><Text style={s.brandMarkText}>A</Text></View>
         <View style={{ flex: 1 }}>
           <Text style={s.brand}>ATÖLYE360</Text>
-          <Text style={s.headerSub}>{editingFile ? 'Kod ve dosya düzenleyici' : 'Yerel yazılım atölyen'}</Text>
+          <Text style={s.headerSub}>{editingFile ? 'Kod ve dosya düzenleyici' : 'MATRIX EDITION · v3.1.0'}</Text>
         </View>
         <View style={s.localBadge}><View style={s.dot}/><Text style={s.localText}>YEREL</Text></View>
       </View>
@@ -346,7 +375,7 @@ export default function App() {
                 <Text style={s.heroEyebrow}>◈ SİSTEME HOŞ GELDİN · ÇALIŞMA ALANIN</Text>
                 <Text style={s.heroTitle}>Fikirlerini{"\n"}uygulamaya dönüştür.</Text>
                 <Text style={s.heroBody}>Projelerini oluştur, kaynak dosyalarını telefonda sakla ve geliştirme sürecini tek yerden yönet.</Text>
-                <View style={s.heroStats}><View><Text style={s.statValue}>{projects.length}</Text><Text style={s.statLabel}>PROJE</Text></View><View><Text style={s.statValue}>1.4.6</Text><Text style={s.statLabel}>ATÖLYE SÜRÜMÜ</Text></View><View><Text style={s.statValue}>CİHAZ</Text><Text style={s.statLabel}>DEPOLAMA</Text></View></View>
+                <View style={s.heroStats}><View><Text style={s.statValue}>{projects.length}</Text><Text style={s.statLabel}>PROJE</Text></View><View><Text style={s.statValue}>3.1.0</Text><Text style={s.statLabel}>ATÖLYE SÜRÜMÜ</Text></View><View><Text style={s.statValue}>CİHAZ</Text><Text style={s.statLabel}>DEPOLAMA</Text></View></View>
               </View>
               <View style={s.sectionHeader}><Text style={s.sectionTitle}>Projelerim</Text><Text style={s.sectionMeta}>{projects.length} kayıt</Text></View>
               {projects.length === 0 ? (
@@ -393,11 +422,12 @@ export default function App() {
 
           {screen === 'bridge' && <LocalAIBridge projects={projects} root={ROOT} db={db} onProjectCreated={() => refreshProjects(db || undefined)} />}
           {screen === 'build' && <BuildCenter projects={projects} root={ROOT} />}
+          {screen === 'system' && <SystemMonitorScreen />}
 
           {screen === 'settings' && (
             <>
               <View style={s.hero}><Text style={s.heroEyebrow}>SİSTEM BİLGİSİ</Text><Text style={s.heroTitle}>ATÖLYE360</Text><Text style={s.heroBody}>Yerel öncelikli mobil yazılım atölyesi.</Text></View>
-              <View style={s.settingRow}><Text style={s.settingTitle}>Uygulama sürümü</Text><Text style={s.settingValue}>1.4.6</Text></View>
+              <View style={s.settingRow}><Text style={s.settingTitle}>Uygulama sürümü</Text><Text style={s.settingValue}>3.1.0 Matrix Edition</Text></View>
               <View style={s.settingRow}><Text style={s.settingTitle}>Depolama modeli</Text><Text style={s.settingValue}>Cihaz içi özel alan</Text></View>
               <View style={s.settingRow}><Text style={s.settingTitle}>Proje veritabanı</Text><Text style={s.settingValue}>SQLite</Text></View>
               <View style={s.settingRow}><Text style={s.settingTitle}>Derleme yaklaşımı</Text><Text style={s.settingValue}>Hibrit (yerel + bulut)</Text></View>
@@ -415,6 +445,7 @@ export default function App() {
             ['backup', '↥', 'Yedekler'],
             ['bridge', '↔', 'AI Köprü'],
             ['build', '▣', 'Derleme'],
+            ['system', '◉', 'Sistem'],
             ['settings', '⚙', 'Ayarlar']
           ] as [Screen, string, string][]).map(([key, icon, label]) => (
             <Pressable key={key} style={s.tab} onPress={() => { setScreen(key); if (key !== 'files') setActiveProject(null); }}>
@@ -465,10 +496,10 @@ const s = StyleSheet.create({
   heroEyebrow: { color: '#00FF66', fontSize: 10, fontWeight: '900', letterSpacing: 1.5 },
   matrixRain: { position: 'absolute', right: 8, top: 8, color: '#00FF66', opacity: 0.16, fontSize: 12, lineHeight: 19, fontFamily: 'monospace', textAlign: 'right' },
   heroTitle: { color: '#FFFFFF', fontSize: 27, lineHeight: 33, fontWeight: '900' },
-  heroBody: { color: '#B6C9D9', fontSize: 12, lineHeight: 19 },
+  heroBody: { color: '#B6EAC0', fontSize: 12, lineHeight: 19 },
   heroStats: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: '#0B5A20', paddingTop: 13, marginTop: 7 },
   statValue: { color: '#FFFFFF', fontSize: 17, fontWeight: '900' },
-  statLabel: { color: '#91AFC5', fontSize: 8, fontWeight: '800', marginTop: 3 },
+  statLabel: { color: '#91D9A3', fontSize: 8, fontWeight: '800', marginTop: 3 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   sectionTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
   sectionMeta: { color: '#6C9C75', fontSize: 11 },
@@ -477,34 +508,34 @@ const s = StyleSheet.create({
   projectIconText: { color: '#FFFFFF', fontWeight: '900', fontSize: 19 },
   projectName: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
   projectDescription: { color: '#83B88E', fontSize: 10, marginTop: 4 },
-  more: { color: '#A9C2D7', fontSize: 16, paddingHorizontal: 5 },
+  more: { color: '#A9E6B6', fontSize: 16, paddingHorizontal: 5 },
   empty: { alignItems: 'center', backgroundColor: '#04150B', borderRadius: 17, padding: 23, gap: 9, borderWidth: 1, borderColor: '#0A3B18' },
   emptyIcon: { color: '#00FF66', fontSize: 35 },
   emptyTitle: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
   emptyBody: { color: '#8ABF96', fontSize: 12, textAlign: 'center', lineHeight: 18 },
   infoCard: { backgroundColor: '#04150B', borderRadius: 15, padding: 15, borderWidth: 1, borderColor: '#0A3B18', gap: 6, marginTop: 5 },
-  infoTitle: { color: '#D7E9F8', fontWeight: '800', fontSize: 13 },
+  infoTitle: { color: '#D7FFE0', fontWeight: '800', fontSize: 13 },
   infoBody: { color: '#92AABD', fontSize: 11, lineHeight: 18 },
   projectBanner: { backgroundColor: '#061D0C', borderRadius: 16, padding: 16, gap: 5 },
   bannerLabel: { color: '#00FF66', fontWeight: '900', fontSize: 9, letterSpacing: 1.3 },
   bannerName: { color: '#FFFFFF', fontSize: 22, fontWeight: '900' },
-  bannerDesc: { color: '#A9C2D7', fontSize: 11 },
+  bannerDesc: { color: '#A9E6B6', fontSize: 11 },
   fileRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 13, backgroundColor: '#04150B', borderRadius: 13, borderWidth: 1, borderColor: '#0A3B18' },
-  fileIcon: { width: 40, height: 40, borderRadius: 11, backgroundColor: '#1A4D6E', alignItems: 'center', justifyContent: 'center' },
-  fileIconText: { color: '#9EDAFF', fontSize: 10, fontWeight: '900' },
+  fileIcon: { width: 40, height: 40, borderRadius: 11, backgroundColor: '#075A20', alignItems: 'center', justifyContent: 'center' },
+  fileIconText: { color: '#8AFFA8', fontSize: 10, fontWeight: '900' },
   fileName: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
-  fileMeta: { color: '#8DA7BC', fontSize: 10, marginTop: 4 },
-  chevron: { color: '#75A5C7', fontSize: 26 },
+  fileMeta: { color: '#75B989', fontSize: 10, marginTop: 4 },
+  chevron: { color: '#00FF66', fontSize: 26 },
   tabBar: { flexDirection: 'row', backgroundColor: '#031008', borderTopWidth: 1, borderTopColor: '#0A3B18', paddingTop: 8, paddingBottom: Platform.OS === 'android' ? 8 : 4 },
   tab: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 3 },
-  tabIcon: { color: '#718DA5', fontSize: 22, fontWeight: '700' },
+  tabIcon: { color: '#4D8C5D', fontSize: 22, fontWeight: '700' },
   tabActive: { color: '#00FF66' },
-  tabLabel: { color: '#718DA5', fontSize: 9, fontWeight: '700' },
-  tabLabelActive: { color: '#8DD2FF' },
+  tabLabel: { color: '#4D8C5D', fontSize: 9, fontWeight: '700' },
+  tabLabelActive: { color: '#00FF66' },
   editorBar: { paddingHorizontal: 16, paddingVertical: 9, backgroundColor: '#04150B', flexDirection: 'row', justifyContent: 'space-between' },
   editorFile: { color: '#FFFFFF', fontWeight: '800', fontSize: 12 },
-  editorHint: { color: '#8DA7BC', fontSize: 10 },
-  editor: { flex: 1, margin: 12, padding: 13, borderRadius: 12, backgroundColor: '#020B06', borderWidth: 1, borderColor: '#0B5A20', color: '#D7E8F5', fontFamily: Platform.OS === 'android' ? 'monospace' : 'Courier', fontSize: 12, lineHeight: 19 },
+  editorHint: { color: '#75B989', fontSize: 10 },
+  editor: { flex: 1, margin: 12, padding: 13, borderRadius: 12, backgroundColor: '#020B06', borderWidth: 1, borderColor: '#0B5A20', color: '#D7FFE1', fontFamily: Platform.OS === 'android' ? 'monospace' : 'Courier', fontSize: 12, lineHeight: 19 },
   editorActions: { flexDirection: 'row', gap: 10, padding: 12, backgroundColor: '#031008' },
   primaryButton: { backgroundColor: '#008F32', borderRadius: 11, paddingHorizontal: 16, paddingVertical: 13, alignItems: 'center', justifyContent: 'center' },
   primaryText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },

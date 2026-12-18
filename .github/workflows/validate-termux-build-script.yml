@@ -32,4 +32,4 @@ jobs:
           grep -q "31.0.16996043" build-local/build.mjs
           grep -q "aapt2FromMavenOverride" build-local/build.mjs
           grep -q "JSCExecutorFactory" build-local/build.mjs
-          grep -q "--max-workers=1" build-local/build.mjs
+          grep -q -- "--max-workers=1" build-local/build.mjs
