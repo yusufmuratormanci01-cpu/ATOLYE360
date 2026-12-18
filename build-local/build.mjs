@@ -242,7 +242,7 @@ try {
     'export ANDROID_NDK="' + ndkDir + '"',
     'export ANDROID_NDK_ROOT="' + ndkDir + '"',
     '# <<< ATOLYE360 NDK 31 <<<'
-  ].join('\\n');
+  ].join('\n');
   if (homeDir) {
     let rc = await fs.readFile(shellRc, 'utf8').catch(() => '');
     const start = rc.indexOf(shellMarker);
@@ -340,7 +340,7 @@ try {
   let settingsGradleText = await fs.readFile(settingsGradlePath, 'utf8');
   // The Foojay resolver caused avoidable plugin-resolution failures on Termux.
   settingsGradleText = settingsGradleText
-    .split(/\\r?\\n/)
+    .split(/\r?\n/)
     .filter(line => !line.includes('foojay-resolver-convention'))
     .join('\\n');
   await fs.writeFile(settingsGradlePath, settingsGradleText);
@@ -378,7 +378,7 @@ try {
   }
   wrapperProperties = wrapperProperties.replace(
     /^distributionUrl=.*$/m,
-    'distributionUrl=https\\\\://services.gradle.org/distributions/gradle-8.14.3-bin.zip'
+    'distributionUrl=https\\://services.gradle.org/distributions/gradle-8.14.3-bin.zip'
   );
   await fs.writeFile(wrapperPropertiesPath, wrapperProperties);
 
