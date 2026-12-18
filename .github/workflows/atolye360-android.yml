@@ -57,6 +57,36 @@ jobs:
         run: npx expo config --type public
       - name: Check local build engine syntax
         run: node --check build-local/build.mjs
+      - name: Verify permanent Termux build fixes
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const source = fs.readFileSync('build-local/build.mjs', 'utf8');
+          const required = [
+            "31.0.16996043",
+            "ANDROID_NDK_HOME",
+            "ATOLYE360 NDK 31",
+            "linux-arm64",
+            "ExpoRootProjectPlugin.kt",
+            "LD_PRELOAD",
+            "java-17-openjdk",
+            "android-36",
+            "36.0.0",
+            "JSCExecutorFactory",
+            "JSCRuntimeFactory",
+            "foojay-resolver-convention",
+            "gradle-8.14.3-bin.zip",
+            "--max-workers=1",
+            "build-gradle.log",
+            "build-status.json"
+          ];
+          const missing = required.filter(value => !source.includes(value));
+          if (missing.length) {
+            console.error("Missing permanent Termux fixes:", missing.join(", "));
+            process.exit(1);
+          }
+          console.log("All permanent Termux build-fix markers are present.");
+          NODE
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install --non-interactive
       - name: Remove Foojay resolver and verify generated Gradle settings
