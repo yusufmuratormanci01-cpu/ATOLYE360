@@ -1,4 +1,4 @@
-name: ATÖLYE360 Update APK (not project APK builds)
+name: ATÖLYE360 v2.0.2 Update APK
 # Revalidate local Termux bridge Android module configuration
 
 on:
@@ -75,6 +75,8 @@ jobs:
             "36.0.0",
             "JSCExecutorFactory",
             "JSCRuntimeFactory",
+            "ReactNativeHostWrapper.createReactHost",
+            "DefaultReactHost.getDefaultReactHost",
             "foojay-resolver-convention",
             "gradle-8.14.3-bin.zip",
             "--max-workers=1",
@@ -89,7 +91,7 @@ jobs:
           const ui = fs.readFileSync('BuildCenter.tsx', 'utf8');
           const native = fs.readFileSync('modules/termux-bridge/android/src/main/java/expo/modules/termuxbridge/TermuxBridgeModule.kt', 'utf8');
           const uiRequired = ["Onayla ve derle", "consoleScroll", "height:260", "selectable"];
-          const nativeRequired = ["if (!approved)", "takeLast(50000)"];
+          const nativeRequired = ["if (!approved)", "takeLast(50000)", "Environment.isExternalStorageManager()", "ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION"];
           const uiMissing = uiRequired.filter(value => !ui.includes(value));
           const nativeMissing = nativeRequired.filter(value => !native.includes(value));
           if (uiMissing.length || nativeMissing.length) {
@@ -97,7 +99,12 @@ jobs:
             console.error("Missing native checks:", nativeMissing.join(", "));
             process.exit(1);
           }
-          console.log("Termux build fixes, explicit write approval and fixed live console are present.");
+          const plugin = fs.readFileSync("plugins/withTermuxBridge.js", "utf8");
+          if (!plugin.includes("android.permission.MANAGE_EXTERNAL_STORAGE") || !plugin.includes("com.termux.permission.RUN_COMMAND")) {
+            console.error("Missing Android storage/Termux manifest permissions.");
+            process.exit(1);
+          }
+          console.log("Termux permissions, Expo JSC host integration, explicit write approval and fixed live console are present.");
           NODE
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install --non-interactive
@@ -128,7 +135,7 @@ jobs:
       - name: Upload ATÖLYE360 update APK
         uses: actions/upload-artifact@v4
         with:
-          name: ATOLYE360-v2.0.1-UPDATE-APK
+          name: ATOLYE360-v2.0.2-UPDATE-APK
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
