@@ -5,6 +5,7 @@ import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { requireNativeModule } from 'expo-modules-core';
 import buildEngine from './build-local/build-engine.json';
+import BuildDiagnostics from './BuildDiagnostics';
 
 type TermuxBridgeNative = {
   startBuild(requestJson: string, buildScript: string, approved: boolean): Promise<{ status: string; workspacePath: string }>;
@@ -467,6 +468,7 @@ export default function BuildCenter({ projects, root }: Props) {
             <Text selectable style={s.consoleText}>{termuxBuildLog || 'Termux çıktısı henüz alınmadı. Derleme başlatıldığında gerçek komut ve hata kayıtları burada akacak. Metne uzun basarak kopyalayabilirsin.'}</Text>
           </ScrollView>
           <Text style={s.consoleMeta}>Hata oluşursa yukarıdaki metne uzun basıp Tümünü seç → Kopyala yapabilirsin.</Text>
+          <BuildDiagnostics log={termuxBuildLog} />
         </View>
         <Pressable style={[s.secondary,(busy || !selected || errors.length > 0) && s.disabled]} onPress={exportLocalPackage} disabled={busy || !selected || errors.length > 0}><Text style={s.primaryText}>Derleme paketini elle dışa aktar (yedek)</Text></Pressable>
       </View>
