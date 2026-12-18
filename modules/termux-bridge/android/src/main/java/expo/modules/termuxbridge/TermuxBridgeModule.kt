@@ -20,7 +20,7 @@ class TermuxBridgeModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("TermuxBridge")
 
-    AsyncFunction("startBuild") { requestJson: String, buildScript: String ->
+    AsyncFunction("startBuild") { requestJson: String, buildScript: String, approved: Boolean ->\n      if (!approved) throw SecurityException("Kullanıcı onayı olmadan ATÖLYE360 derleme dosyalarına yazılamaz.")
       val context = appContext.reactContext ?: throw IllegalStateException("Android bağlamı bulunamadı.")
       val activity = appContext.currentActivity ?: throw IllegalStateException("ATÖLYE360 ekranı bulunamadı. Uygulamayı açıp derlemeyi yeniden başlat.")
       if (activity.isFinishing || activity.isDestroyed) throw IllegalStateException("ATÖLYE360 henüz ön plana dönmedi. Uygulamayı açıp yeniden dene.")
@@ -126,7 +126,7 @@ class TermuxBridgeModule : Module() {
       val status = if (statusFile.exists()) {
         try { JSONObject(statusFile.readText()) } catch (_: Exception) { JSONObject().put("status", "unknown") }
       } else JSONObject().put("status", "missing")
-      val log = if (logFile.exists()) logFile.readText().takeLast(12000) else ""
+      val log = if (logFile.exists()) logFile.readText().takeLast(50000) else ""
       val currentStatus = status.optString("status", "unknown")
       val updatedAt = status.optLong("updatedAt", 0L)
       // A stale heartbeat is not proof that the Termux process died.
