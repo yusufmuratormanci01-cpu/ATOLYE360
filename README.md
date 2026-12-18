@@ -1,5 +1,14 @@
 # ATÖLYE360
 
+## Sürüm 4.0.0
+- Proje başına kalıcı ve birbirinden bağımsız yerel derleme çalışma alanı.
+- Bağımlılık imzası değişmedikçe npm kurulumu atlanır; değişiklik olduğunda çevrimdışı önbellek tercih edilir.
+- Android yapılandırması değişmedikçe Expo prebuild atlanır.
+- Gradle daemon ve build cache etkin; cihaz belleğini korumak için tek worker ve paralel olmayan derleme korunur.
+- NDK 31 ARM64, Java 17, Android SDK 36 ve Termux ARM64 araç zinciri kontrolleri korunur.
+- Önceki 3.5.0 özellikleri ve uygulama mimarisi üzerine sürüm yükseltmesi.
+
+
 Yerel öncelikli Android geliştirme atölyesi.
 
 ## Sürüm 1.3.1 — Telefonda APK derleme köprüsü
