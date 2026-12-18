@@ -337,7 +337,13 @@ try {
 
   // Fail before Gradle if Expo's settings plugin/autolinking was not generated.
   const settingsGradlePath = path.join(android, 'settings.gradle');
-  const settingsGradleText = await fs.readFile(settingsGradlePath, 'utf8');
+  let settingsGradleText = await fs.readFile(settingsGradlePath, 'utf8');
+  // The Foojay resolver caused avoidable plugin-resolution failures on Termux.
+  settingsGradleText = settingsGradleText
+    .split(/\\r?\\n/)
+    .filter(line => !line.includes('foojay-resolver-convention'))
+    .join('\\n');
+  await fs.writeFile(settingsGradlePath, settingsGradleText);
   if (!settingsGradleText.includes('expo-autolinking-settings') || !settingsGradleText.includes('useExpoModules')) {
     throw new Error('Expo autolinking yapılandırması settings.gradle içinde eksik. Prebuild çıktısı geçersiz; Gradle başlatılmadı.');
   }
@@ -365,6 +371,17 @@ try {
     ? gradleConfig.replace(aaptPattern, aaptOverride)
     : gradleConfig + (gradleConfig && !gradleConfig.endsWith('\n') ? '\n' : '') + aaptOverride + '\n';
   await fs.writeFile(gradleProperties, gradleConfig);
+  const wrapperPropertiesPath = path.join(android, 'gradle', 'wrapper', 'gradle-wrapper.properties');
+  let wrapperProperties = await fs.readFile(wrapperPropertiesPath, 'utf8');
+  if (!/^distributionUrl=.*$/m.test(wrapperProperties)) {
+    throw new Error('Gradle Wrapper distributionUrl bulunamadı.');
+  }
+  wrapperProperties = wrapperProperties.replace(
+    /^distributionUrl=.*$/m,
+    'distributionUrl=https\\\\://services.gradle.org/distributions/gradle-8.14.3-bin.zip'
+  );
+  await fs.writeFile(wrapperPropertiesPath, wrapperProperties);
+
   const gradle = path.join(android, 'gradlew');
   await fs.access(gradle);
   await fs.chmod(gradle, 0o755);
