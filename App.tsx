@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable,
+  ActivityIndicator, Alert, AppState, KeyboardAvoidingView, Modal, Platform, Pressable,
   ScrollView, StyleSheet, Text, TextInput, View
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -12,11 +12,12 @@ import * as DocumentPicker from 'expo-document-picker';
 import LocalAIBridge from './LocalAIBridge';
 import LocalVersionHistory from './LocalVersionHistory';
 import BuildCenter from './BuildCenter';
+import SystemMonitorScreen from './SystemMonitor';
 import { WebView } from 'react-native-webview';
 
 type Project = { id: string; name: string; description: string; created_at: string; updated_at: string };
 type FileEntry = { name: string; uri: string; size?: number };
-type Screen = 'projects' | 'files' | 'backup' | 'settings' | 'bridge' | 'build';
+type Screen = 'projects' | 'files' | 'backup' | 'settings' | 'bridge' | 'build' | 'system';
 
 const ROOT = (FileSystem.documentDirectory || '') + 'atolye360/';
 const STARTER = `// ATÖLYE360 project starter
@@ -76,6 +77,31 @@ export default function App() {
   const [busy, setBusy] = useState(true);
   const [working, setWorking] = useState(false);
   const [notice, setNotice] = useState('Projelerin cihazında saklanır.');
+
+  const autoBackup = useCallback(async () => {
+    if (!db) return;
+    try {
+      const allProjects = await db.getAllAsync<Project>('SELECT * FROM projects ORDER BY name');
+      const payload = [];
+      for (const project of allProjects) {
+        const projectFiles = await collectProjectFiles(ROOT + project.id + '/');
+        payload.push({ project, files: projectFiles });
+      }
+      const backupDir = ROOT + 'backups/';
+      await FileSystem.makeDirectoryAsync(backupDir, { intermediates: true });
+      const backup = { format: 'ATOLYE360_BACKUP_V2', exportedAt: new Date().toISOString(), automatic: true, projects: payload };
+      await FileSystem.writeAsStringAsync(backupDir + 'auto-latest.json', JSON.stringify(backup));
+    } catch (error) {
+      console.warn('ATÖLYE360 otomatik yedekleme:', error);
+    }
+  }, [db]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state !== 'active') void autoBackup();
+    });
+    return () => sub.remove();
+  }, [autoBackup]);
 
   const ensureStorage = useCallback(async () => {
     if (!FileSystem.documentDirectory) throw new Error('Cihazın yerel dosya alanına erişilemiyor.');
@@ -161,6 +187,7 @@ export default function App() {
       setModal(null);
       await refreshProjects(db);
       setNotice(name + ' projesi oluşturuldu.');
+      await autoBackup();
     } catch (error: any) {
       Alert.alert('Proje oluşturulamadı', error?.message || 'Bilinmeyen hata.');
     } finally { setWorking(false); }
@@ -179,6 +206,7 @@ export default function App() {
       setModal(null);
       await loadFiles(activeProject);
       setNotice(name + ' oluşturuldu.');
+      await autoBackup();
     } catch (error: any) {
       Alert.alert('Dosya oluşturulamadı', error?.message || 'Bilinmeyen hata.');
     } finally { setWorking(false); }
@@ -204,6 +232,7 @@ export default function App() {
     try {
       await FileSystem.writeAsStringAsync(editingFile.uri, editorText);
       setNotice(editingFile.name + ' kaydedildi.');
+      await autoBackup();
       setEditingFile(null);
       if (activeProject) await loadFiles(activeProject);
     } catch (error: any) {
@@ -286,7 +315,7 @@ export default function App() {
     ]);
   };
 
-  const title = useMemo(() => previewHtml !== null ? previewTitle : editingFile ? editingFile.name : screen === 'projects' ? 'Projelerim' : screen === 'files' ? activeProject?.name || 'Dosyalar' : screen === 'backup' ? 'Yedekleme' : screen === 'bridge' ? 'Yapay Zekâ Köprüsü' : screen === 'build' ? 'Derleme Merkezi' : 'Ayarlar', [previewHtml, previewTitle, editingFile, screen, activeProject]);
+  const title = useMemo(() => previewHtml !== null ? previewTitle : editingFile ? editingFile.name : screen === 'projects' ? 'Projelerim' : screen === 'files' ? activeProject?.name || 'Dosyalar' : screen === 'backup' ? 'Yedekleme' : screen === 'bridge' ? 'Yapay Zekâ Köprüsü' : screen === 'build' ? 'Derleme Merkezi' : screen === 'system' ? 'Sistem Monitörü' : 'Ayarlar', [previewHtml, previewTitle, editingFile, screen, activeProject]);
 
   if (busy) return <SafeAreaView style={s.center}><StatusBar style="light"/><ActivityIndicator size="large" color="#64B5F6"/><Text style={s.muted}>ATÖLYE360 hazırlanıyor…</Text></SafeAreaView>;
 
@@ -346,7 +375,7 @@ export default function App() {
                 <Text style={s.heroEyebrow}>◈ SİSTEME HOŞ GELDİN · ÇALIŞMA ALANIN</Text>
                 <Text style={s.heroTitle}>Fikirlerini{"\n"}uygulamaya dönüştür.</Text>
                 <Text style={s.heroBody}>Projelerini oluştur, kaynak dosyalarını telefonda sakla ve geliştirme sürecini tek yerden yönet.</Text>
-                <View style={s.heroStats}><View><Text style={s.statValue}>{projects.length}</Text><Text style={s.statLabel}>PROJE</Text></View><View><Text style={s.statValue}>1.4.6</Text><Text style={s.statLabel}>ATÖLYE SÜRÜMÜ</Text></View><View><Text style={s.statValue}>CİHAZ</Text><Text style={s.statLabel}>DEPOLAMA</Text></View></View>
+                <View style={s.heroStats}><View><Text style={s.statValue}>{projects.length}</Text><Text style={s.statLabel}>PROJE</Text></View><View><Text style={s.statValue}>3.1.0</Text><Text style={s.statLabel}>ATÖLYE SÜRÜMÜ</Text></View><View><Text style={s.statValue}>CİHAZ</Text><Text style={s.statLabel}>DEPOLAMA</Text></View></View>
               </View>
               <View style={s.sectionHeader}><Text style={s.sectionTitle}>Projelerim</Text><Text style={s.sectionMeta}>{projects.length} kayıt</Text></View>
               {projects.length === 0 ? (
@@ -393,11 +422,12 @@ export default function App() {
 
           {screen === 'bridge' && <LocalAIBridge projects={projects} root={ROOT} db={db} onProjectCreated={() => refreshProjects(db || undefined)} />}
           {screen === 'build' && <BuildCenter projects={projects} root={ROOT} />}
+          {screen === 'system' && <SystemMonitorScreen />}
 
           {screen === 'settings' && (
             <>
               <View style={s.hero}><Text style={s.heroEyebrow}>SİSTEM BİLGİSİ</Text><Text style={s.heroTitle}>ATÖLYE360</Text><Text style={s.heroBody}>Yerel öncelikli mobil yazılım atölyesi.</Text></View>
-              <View style={s.settingRow}><Text style={s.settingTitle}>Uygulama sürümü</Text><Text style={s.settingValue}>1.4.6</Text></View>
+              <View style={s.settingRow}><Text style={s.settingTitle}>Uygulama sürümü</Text><Text style={s.settingValue}>3.1.0 Matrix Edition</Text></View>
               <View style={s.settingRow}><Text style={s.settingTitle}>Depolama modeli</Text><Text style={s.settingValue}>Cihaz içi özel alan</Text></View>
               <View style={s.settingRow}><Text style={s.settingTitle}>Proje veritabanı</Text><Text style={s.settingValue}>SQLite</Text></View>
               <View style={s.settingRow}><Text style={s.settingTitle}>Derleme yaklaşımı</Text><Text style={s.settingValue}>Hibrit (yerel + bulut)</Text></View>
@@ -415,6 +445,7 @@ export default function App() {
             ['backup', '↥', 'Yedekler'],
             ['bridge', '↔', 'AI Köprü'],
             ['build', '▣', 'Derleme'],
+            ['system', '◉', 'Sistem'],
             ['settings', '⚙', 'Ayarlar']
           ] as [Screen, string, string][]).map(([key, icon, label]) => (
             <Pressable key={key} style={s.tab} onPress={() => { setScreen(key); if (key !== 'files') setActiveProject(null); }}>
