@@ -326,7 +326,7 @@ export default function App() {
         <View style={s.brandMark}><Text style={s.brandMarkText}>A</Text></View>
         <View style={{ flex: 1 }}>
           <Text style={s.brand}>ATÖLYE360</Text>
-          <Text style={s.headerSub}>{editingFile ? 'Kod ve dosya düzenleyici' : 'Yerel yazılım atölyen'}</Text>
+          <Text style={s.headerSub}>{editingFile ? 'Kod ve dosya düzenleyici' : 'MATRIX EDITION · v3.1.0'}</Text>
         </View>
         <View style={s.localBadge}><View style={s.dot}/><Text style={s.localText}>YEREL</Text></View>
       </View>
