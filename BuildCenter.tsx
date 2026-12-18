@@ -460,7 +460,7 @@ export default function BuildCenter({ projects, root }: Props) {
           <Text style={s.consoleStatus}>{termuxBuilding ? (remainingSeconds === null ? 'Kalan süre: İlk derleme olduğu için henüz hesaplanamıyor.' : `Tahmini kalan süre: ${formatDuration(remainingSeconds)} (geçmiş ortalamaya göre)`) : 'Tahmin, başarılı derlemelerden öğrenilir.'}</Text>
         </View>
         <View style={s.consoleCard}>
-          <Text style={s.consoleTitle}>TERMUX CANLI İZLEME</Text>
+          <Text style={s.consoleTitle}>TERMUX CANLI KONSOL</Text>
           <Text style={s.consoleMeta}>Gerçek durum: {termuxBuildStatus || 'Henüz başlatılmadı'}</Text>
           {termuxBuildMessage ? <Text style={s.consoleStatus}>{termuxBuildMessage}</Text> : null}
           <ScrollView style={s.consoleScroll} nestedScrollEnabled>
@@ -505,11 +505,11 @@ const s = StyleSheet.create({
   disabled:{opacity:0.45},
   report:{backgroundColor:'#020B06',borderRadius:10,padding:12,gap:6},
   reportTitle:{color:'#FFF',fontSize:13,fontWeight:'900'},
-  consoleCard:{backgroundColor:'rgba(0,8,3,0.98)',borderRadius:3,padding:13,borderWidth:1,borderColor:'#00FF66',borderLeftWidth:3,gap:8,shadowColor:'#00FF66',shadowOpacity:0.28,shadowRadius:12,elevation:5},
-  consoleTitle:{color:'#66FF99',fontSize:13,fontWeight:'900',letterSpacing:1},
+  consoleCard:{backgroundColor:'#020912',borderRadius:14,padding:13,borderWidth:1,borderColor:'#2586C8',borderLeftWidth:3,gap:8,shadowColor:'#2586C8',shadowOpacity:0.2,shadowRadius:12,elevation:5},
+  consoleTitle:{color:'#79D7FF',fontSize:13,fontWeight:'900',letterSpacing:0.8},
   consoleMeta:{color:'#7F9BB1',fontSize:10},
-  consoleScroll:{height:260,maxHeight:260,borderRadius:7,backgroundColor:'#020B06',padding:8},
-  consoleText:{color:'#B8F7C4',fontSize:10,lineHeight:17,fontFamily:Platform.OS === 'android' ? 'monospace' : 'Courier'},
+  consoleScroll:{height:260,maxHeight:260,borderRadius:9,backgroundColor:'#01050B',padding:10,borderWidth:1,borderColor:'#173D5C'},
+  consoleText:{color:'#D5E7F7',fontSize:11,lineHeight:18,fontFamily:Platform.OS === 'android' ? 'monospace' : 'Courier'},
   consoleStatus:{color:'#8DD2FF',fontSize:11,fontWeight:'800'},
   error:{color:'#FFB6A8',fontSize:11,lineHeight:16},
   ok:{color:'#66FF99',fontSize:11,fontWeight:'800'},
