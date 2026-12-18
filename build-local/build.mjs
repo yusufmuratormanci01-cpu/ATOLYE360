@@ -230,6 +230,64 @@ try {
     await fs.rm(extractDir, { recursive: true, force: true });
     await fs.rm(archive, { force: true });
   }
+  // Persist the selected NDK for future Termux shells, matching the manual setup.
+  process.env.ANDROID_NDK_HOME = ndkDir;
+  process.env.ANDROID_NDK = ndkDir;
+  process.env.ANDROID_NDK_ROOT = ndkDir;
+  const shellRc = path.join(homeDir, '.bashrc');
+  const shellMarker = '# >>> ATOLYE360 NDK 31 >>>';
+  const shellBlock = [
+    shellMarker,
+    'export ANDROID_NDK_HOME="' + ndkDir + '"',
+    'export ANDROID_NDK="' + ndkDir + '"',
+    'export ANDROID_NDK_ROOT="' + ndkDir + '"',
+    '# <<< ATOLYE360 NDK 31 <<<'
+  ].join('\\n');
+  if (homeDir) {
+    let rc = await fs.readFile(shellRc, 'utf8').catch(() => '');
+    const start = rc.indexOf(shellMarker);
+    const endMarker = '# <<< ATOLYE360 NDK 31 <<<';
+    const end = rc.indexOf(endMarker);
+    if (start >= 0 && end >= start) rc = rc.slice(0, start) + rc.slice(end + endMarker.length).replace(/^\\n/, '');
+    rc = rc.replace(/\\s*$/, '') + (rc ? '\\n\\n' : '') + shellBlock + '\\n';
+    await fs.writeFile(shellRc, rc);
+  }
+
+  // Keep the legacy prebuilt/bin lookup used by the earlier Termux NDK workaround.
+  const prebuiltDir = path.join(ndkDir, 'toolchains', 'llvm', 'prebuilt');
+  const arm64Bin = path.join(prebuiltDir, 'linux-arm64', 'bin');
+  const compatBin = path.join(prebuiltDir, 'bin');
+  await fs.access(path.join(arm64Bin, 'clang')).catch(() => {
+    throw new Error('NDK 31 ARM64 clang bulunamadı; NDK kurulumu eksik.');
+  });
+  await fs.mkdir(prebuiltDir, { recursive: true });
+  try {
+    const linkStat = await fs.lstat(compatBin);
+    if (linkStat.isSymbolicLink()) await fs.unlink(compatBin);
+    else if (!linkStat.isDirectory()) await fs.rm(compatBin, { force: true });
+  } catch {}
+  try { await fs.access(compatBin); }
+  catch { await fs.symlink(path.join(prebuiltDir, 'linux-arm64', 'bin'), compatBin, 'dir'); }
+
+  // Expo's Gradle plugin also carried a hard-coded NDK 27 value in the
+  // earlier Termux installation. Patch that source before Gradle configures.
+  const expoNdkPlugin = path.join(root, 'node_modules', 'expo-modules-autolinking', 'android',
+    'expo-gradle-plugin', 'expo-autolinking-plugin', 'src', 'main', 'kotlin',
+    'expo', 'modules', 'plugin', 'ExpoRootProjectPlugin.kt');
+  try {
+    let pluginText = await fs.readFile(expoNdkPlugin, 'utf8');
+    const oldNdk = /27\\.1\\.12297006/g;
+    if (oldNdk.test(pluginText)) {
+      pluginText = pluginText.replace(oldNdk, ndkVersion);
+      await fs.writeFile(expoNdkPlugin, pluginText);
+    }
+    if (/27\\.1\\.12297006/.test(pluginText)) {
+      throw new Error('ExpoRootProjectPlugin.kt içinde NDK 27 değeri kaldı.');
+    }
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
+  }
+
   // Pin the same ARM64-host NDK version in every Gradle location.
   const appGradlePath = path.join(android, 'app', 'build.gradle');
   const rootGradlePath = path.join(android, 'build.gradle');
@@ -282,6 +340,9 @@ try {
   const settingsGradleText = await fs.readFile(settingsGradlePath, 'utf8');
   if (!settingsGradleText.includes('expo-autolinking-settings') || !settingsGradleText.includes('useExpoModules')) {
     throw new Error('Expo autolinking yapılandırması settings.gradle içinde eksik. Prebuild çıktısı geçersiz; Gradle başlatılmadı.');
+  }
+  if (/27\\.1\\.12297006/.test(versionCatalogText) || /27\\.1\\.12297006/.test(appGradleText) || /27\\.1\\.12297006/.test(rootGradleText)) {
+    throw new Error('Android Gradle yapılandırmasında NDK 27 referansı kaldı.');
   }
   if (!rootGradleText.includes("ndkVersion = '" + ndkVersion + "'")) {
     throw new Error('Kök Gradle dosyasında NDK sürümü güncellenemedi.');
