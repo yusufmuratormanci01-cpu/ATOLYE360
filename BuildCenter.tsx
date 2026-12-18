@@ -170,7 +170,7 @@ export default function BuildCenter({ projects, root }: Props) {
 
   useEffect(() => {
     TermuxBridge.getBuildStatus().then(result => {
-      if (['running','installing','prebuild','building'].includes(result.status)) {
+      if (['running','installing','prebuild','building','retrying'].includes(result.status)) {
         setTermuxBuildStatus(result.status);
         setTermuxBuildLog(result.log || '');
         setTermuxBuildStartedAt(result.startedAt || Date.now());
@@ -401,7 +401,7 @@ export default function BuildCenter({ projects, root }: Props) {
       const report = {
         format:'ATOLYE360_DIAGNOSTIC_REPORT_V2',
         generatedAt:new Date().toISOString(),
-        app:{name:'ATÖLYE360',version:'1.4.6',package:'com.atolye360.workshop'},
+        app:{name:'ATÖLYE360',version:'3.1.0',package:'com.atolye360.workshop'},
         project:{id:selected.id,name:selected.name},
         build:{profile,termuxStatus:termuxBuildStatus,startedAt:termuxBuildStartedAt || null,elapsedSeconds:termuxBuildStartedAt ? Math.max(0,Math.floor((Date.now()-termuxBuildStartedAt)/1000)) : null},
         summary:{scannedFiles:collected.length,errors:config.errors.length + source.errors.length,warnings:source.warnings.length,consoleCharacters:Math.min(termuxBuildLog.length,30000)},
