@@ -44,11 +44,13 @@ class SystemMonitorModule : Module() {
       val root = File("/sys/class/thermal")
       val zones = root.listFiles { file -> file.isDirectory && file.name.startsWith("thermal_zone") } ?: return null
       val values = zones.mapNotNull { zone ->
+        val type = File(zone, "type").takeIf { it.canRead() }?.readText()?.trim()?.lowercase(Locale.US) ?: ""
+        if (!(type.contains("cpu") || type.contains("soc") || type.contains("tsens") || type == "ap")) return@mapNotNull null
         val raw = File(zone, "temp").takeIf { it.canRead() }?.readText()?.trim()?.toDoubleOrNull() ?: return@mapNotNull null
         val celsius = if (raw > 1000) raw / 1000.0 else raw
         if (celsius in 15.0..110.0) celsius else null
       }
-      values.filter { it < 95.0 }.minOrNull()
+      values.minOrNull()
     } catch (_: Exception) { null }
   }
 
