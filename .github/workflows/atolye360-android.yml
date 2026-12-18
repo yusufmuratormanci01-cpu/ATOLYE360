@@ -1,4 +1,4 @@
-name: ATÖLYE360 v3.0.0 Update APK
+name: ATÖLYE360 v3.1.0 Matrix Edition APK
 # Revalidate local Termux bridge Android module configuration
 
 on:
@@ -104,7 +104,21 @@ jobs:
             console.error("Missing Android storage/Termux manifest permissions.");
             process.exit(1);
           }
-          console.log("Termux permissions, Expo JSC host integration, explicit write approval and fixed live console are present.");
+          const monitor = fs.readFileSync("modules/termux-bridge/android/src/main/java/expo/modules/termuxbridge/SystemMonitorModule.kt", "utf8");
+          const monitorUi = fs.readFileSync("SystemMonitor.tsx", "utf8");
+          const diagnostics = fs.readFileSync("BuildDiagnostics.tsx", "utf8");
+          const app = fs.readFileSync("App.tsx", "utf8");
+          const requiredMonitor = ["cpuLoad()", "cpuTemperature()", "ramAvailableBytes", "batteryTemperatureC", "storageFreeBytes"];
+          const missingMonitor = requiredMonitor.filter(value => !monitor.includes(value));
+          if (missingMonitor.length || !monitorUi.includes("SystemMonitor") || !diagnostics.includes("CANLI HATA ANALİZİ") || !app.includes("autoBackup")) {
+            console.error("Missing 3.1 Matrix features:", missingMonitor.join(", "));
+            process.exit(1);
+          }
+          if (!source.includes("otomatik yeniden deneme") || !source.includes("retryAttempt")) {
+            console.error("Missing transient Gradle retry handling.");
+            process.exit(1);
+          }
+          console.log("Matrix 3.1 UI, system monitor, automatic backup, live diagnostics, retry logic and Termux background build integration verified.");
           NODE
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install --non-interactive
@@ -138,7 +152,7 @@ jobs:
       - name: Upload ATÖLYE360 update APK
         uses: actions/upload-artifact@v4
         with:
-          name: ATOLYE360-v3.0.0-UPDATE-APK
+          name: ATOLYE360-v3.1.0-MATRIX-APK
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
