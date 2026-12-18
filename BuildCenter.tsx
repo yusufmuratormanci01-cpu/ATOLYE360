@@ -460,12 +460,6 @@ export default function BuildCenter({ projects, root }: Props) {
           <Text style={s.consoleStatus}>{termuxBuilding ? (remainingSeconds === null ? 'Kalan süre: İlk derleme olduğu için henüz hesaplanamıyor.' : `Tahmini kalan süre: ${formatDuration(remainingSeconds)} (geçmiş ortalamaya göre)`) : 'Tahmin, başarılı derlemelerden öğrenilir.'}</Text>
         </View>
         <View style={s.consoleCard}>
-          <Text style={s.consoleTitle}>DERLEME İŞ AKIŞI</Text>
-          <Text style={s.consoleMeta}>TAMAMLANDI · Kaynak kontrolü ve derleme paketi hazırlığı</Text>
-          <Text style={s.consoleStatus}>ŞU ANDA · {termuxBuilding ? (termuxBuildMessage || termuxBuildStatus || 'Termux derlemesi çalışıyor') : 'Derleme bekleniyor veya henüz başlatılmadı'}</Text>
-          <Text style={s.consoleMeta}>SIRADAKİ · APK çıktısını doğrulama ve ATÖLYE360 içine alma</Text>
-        </View>
-        <View style={s.consoleCard}>
           <Text style={s.consoleTitle}>TERMUX CANLI KONSOL</Text>
           <Text style={s.consoleMeta}>Gerçek durum: {termuxBuildStatus || 'Henüz başlatılmadı'}</Text>
           {termuxBuildMessage ? <Text style={s.consoleStatus}>{termuxBuildMessage}</Text> : null}
@@ -499,26 +493,26 @@ const s = StyleSheet.create({
   body:{color:'#8ABF96',fontSize:11,lineHeight:17},
   card:{backgroundColor:'rgba(2,15,7,0.97)',borderRadius:5,padding:15,borderWidth:1,borderColor:'#087A2A',borderLeftWidth:2,gap:10,shadowColor:'#00FF66',shadowOpacity:0.12,shadowRadius:8,elevation:3},
   label:{color:'#D8E7F3',fontSize:12,fontWeight:'800'},
-  option:{borderWidth:1,borderColor:'#0A3B18',borderRadius:9,padding:10},
-  selected:{borderColor:'#00FF66',backgroundColor:'#082A13'},
+  option:{borderWidth:1,borderColor:'#34536D',borderRadius:9,padding:10},
+  selected:{borderColor:'#00FF66',backgroundColor:'#153B58'},
   optionText:{color:'#D8E7F3',fontSize:11,fontWeight:'800'},
   row:{flexDirection:'row',gap:8,flexWrap:'wrap'},
-  profile:{flex:1,borderWidth:1,borderColor:'#0A3B18',borderRadius:9,padding:11,alignItems:'center'},
-  profileActive:{borderColor:'#00FF66',backgroundColor:'#082A13'},
+  profile:{flex:1,borderWidth:1,borderColor:'#34536D',borderRadius:9,padding:11,alignItems:'center'},
+  profileActive:{borderColor:'#00FF66',backgroundColor:'#153B58'},
   primary:{backgroundColor:'#008F32',borderRadius:10,padding:13,alignItems:'center',minHeight:44,justifyContent:'center'},
-  secondary:{backgroundColor:'#073A18',borderRadius:10,padding:12,alignItems:'center',minHeight:42,justifyContent:'center'},
+  secondary:{backgroundColor:'#24435E',borderRadius:10,padding:12,alignItems:'center',minHeight:42,justifyContent:'center'},
   primaryText:{color:'#FFF',fontSize:12,fontWeight:'900'},
   disabled:{opacity:0.45},
   report:{backgroundColor:'#020B06',borderRadius:10,padding:12,gap:6},
   reportTitle:{color:'#FFF',fontSize:13,fontWeight:'900'},
-  consoleCard:{backgroundColor:'#020B06',borderRadius:14,padding:13,borderWidth:1,borderColor:'#087A2A',borderLeftWidth:3,gap:8,shadowColor:'#087A2A',shadowOpacity:0.2,shadowRadius:12,elevation:5},
-  consoleTitle:{color:'#66FF99',fontSize:13,fontWeight:'900',letterSpacing:0.8},
-  consoleMeta:{color:'#8ABF96',fontSize:10},
-  consoleScroll:{height:260,maxHeight:260,borderRadius:9,backgroundColor:'#010603',padding:10,borderWidth:1,borderColor:'#0A3B18'},
-  consoleText:{color:'#D7E8F5',fontSize:11,lineHeight:18,fontFamily:Platform.OS === 'android' ? 'monospace' : 'Courier'},
-  consoleStatus:{color:'#B8E8C0',fontSize:11,fontWeight:'800'},
+  consoleCard:{backgroundColor:'#020912',borderRadius:14,padding:13,borderWidth:1,borderColor:'#2586C8',borderLeftWidth:3,gap:8,shadowColor:'#2586C8',shadowOpacity:0.2,shadowRadius:12,elevation:5},
+  consoleTitle:{color:'#79D7FF',fontSize:13,fontWeight:'900',letterSpacing:0.8},
+  consoleMeta:{color:'#7F9BB1',fontSize:10},
+  consoleScroll:{height:260,maxHeight:260,borderRadius:9,backgroundColor:'#01050B',padding:10,borderWidth:1,borderColor:'#173D5C'},
+  consoleText:{color:'#D5E7F7',fontSize:11,lineHeight:18,fontFamily:Platform.OS === 'android' ? 'monospace' : 'Courier'},
+  consoleStatus:{color:'#8DD2FF',fontSize:11,fontWeight:'800'},
   error:{color:'#FFB6A8',fontSize:11,lineHeight:16},
   ok:{color:'#66FF99',fontSize:11,fontWeight:'800'},
-  status:{color:'#B8E8C0',fontSize:10,fontWeight:'800'},
+  status:{color:'#8DD2FF',fontSize:10,fontWeight:'800'},
   foot:{color:'#728CA3',fontSize:10,lineHeight:16}
 });
