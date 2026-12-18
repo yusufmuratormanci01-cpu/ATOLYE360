@@ -1,4 +1,4 @@
-name: ATÖLYE360 v3.3.0 Matrix Update APK
+name: ATÖLYE360 v3.4.0 Matrix Update APK
 # Revalidate local Termux bridge Android module configuration
 
 on:
@@ -6,11 +6,13 @@ on:
   pull_request:
     branches:
       - main
+      - release/3.4.0
     paths:
       - '.github/workflows/atolye360-android.yml'
   push:
     branches:
       - main
+      - release/3.4.0
     paths:
       - '**/*.tsx'
       - '**/*.ts'
@@ -130,7 +132,7 @@ jobs:
             echo "Foojay resolver reference remains."
             exit 1
           fi
-      - name: Build ATÖLYE360 v3.3.0 update APK (retry transient Maven rate limits)
+      - name: Build ATÖLYE360 v3.4.0 update APK (retry transient Maven rate limits)
         working-directory: android
         shell: bash
         run: |
@@ -148,7 +150,7 @@ jobs:
       - name: Upload ATÖLYE360 update APK
         uses: actions/upload-artifact@v4
         with:
-          name: ATOLYE360-v3.3.0-MATRIX-UPDATE-APK
+          name: ATOLYE360-v3.4.0-MATRIX-UPDATE-APK
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
