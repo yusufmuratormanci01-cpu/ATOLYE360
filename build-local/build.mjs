@@ -276,12 +276,12 @@ try {
     'expo', 'modules', 'plugin', 'ExpoRootProjectPlugin.kt');
   try {
     let pluginText = await fs.readFile(expoNdkPlugin, 'utf8');
-    const oldNdk = /27\\.1\\.12297006/g;
+    const oldNdk = /27\.1\.12297006/g;
     if (oldNdk.test(pluginText)) {
       pluginText = pluginText.replace(oldNdk, ndkVersion);
       await fs.writeFile(expoNdkPlugin, pluginText);
     }
-    if (/27\\.1\\.12297006/.test(pluginText)) {
+    if (/27\.1\.12297006/.test(pluginText)) {
       throw new Error('ExpoRootProjectPlugin.kt içinde NDK 27 değeri kaldı.');
     }
   } catch (error) {
@@ -342,12 +342,12 @@ try {
   settingsGradleText = settingsGradleText
     .split(/\r?\n/)
     .filter(line => !line.includes('foojay-resolver-convention'))
-    .join('\\n');
+    .join('\n');
   await fs.writeFile(settingsGradlePath, settingsGradleText);
   if (!settingsGradleText.includes('expo-autolinking-settings') || !settingsGradleText.includes('useExpoModules')) {
     throw new Error('Expo autolinking yapılandırması settings.gradle içinde eksik. Prebuild çıktısı geçersiz; Gradle başlatılmadı.');
   }
-  if (/27\\.1\\.12297006/.test(versionCatalogText) || /27\\.1\\.12297006/.test(appGradleText) || /27\\.1\\.12297006/.test(rootGradleText)) {
+  if (/27\.1\.12297006/.test(versionCatalogText) || /27\.1\.12297006/.test(appGradleText) || /27\.1\.12297006/.test(rootGradleText)) {
     throw new Error('Android Gradle yapılandırmasında NDK 27 referansı kaldı.');
   }
   if (!rootGradleText.includes("ndkVersion = '" + ndkVersion + "'")) {
