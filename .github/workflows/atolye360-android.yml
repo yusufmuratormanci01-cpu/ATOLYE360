@@ -1,4 +1,4 @@
-name: ATÖLYE360 v3.0.0 Update APK
+name: ATÖLYE360 v3.3.0 Matrix Update APK
 # Revalidate local Termux bridge Android module configuration
 
 on:
@@ -107,26 +107,24 @@ jobs:
           console.log("Termux permissions, Expo JSC host integration, explicit write approval and fixed live console are present.");
           NODE
       - name: Generate Android project
-        run: npx expo prebuild --platform android --no-install --non-interactive
+        run: CI=1 npx expo prebuild --platform android --no-install
       - name: Remove Foojay resolver from generated Android Gradle files
         shell: bash
         run: |
-          echo "Checking generated Android Gradle files for Foojay references..."
-          while IFS= read -r file; do
-            sed -i '/foojay-resolver/d' "$file"
-          done < <(find android -type f | grep -E '\.(gradle|gradle\.kts|toml)$' || true)
+          echo "Removing Foojay resolver references from generated Gradle files..."
+          find android -type f \\( -name '*.gradle' -o -name '*.gradle.kts' -o -name '*.toml' \\) -exec sed -i '/foojay-resolver/d' {} +
           if grep -RniE 'foojay-resolver|foojay-resolver-convention' android --include='*.gradle' --include='*.gradle.kts' --include='*.toml'; then
-            echo "Foojay resolver reference remains in generated Android Gradle files"
+            echo "Foojay resolver reference remains."
             exit 1
           fi
           echo "Foojay resolver references removed."
-      - name: Build ATÖLYE360 update APK (retry transient Maven rate limits)
+      - name: Build ATÖLYE360 v3.3.0 update APK (retry transient Maven rate limits)
         working-directory: android
         shell: bash
         run: |
           for attempt in 1 2 3 4; do
             echo "Gradle build attempt $attempt/4"
-            if ./gradlew :app:assembleRelease --no-daemon --max-workers=2; then
+            if ./gradlew :app:assembleRelease --no-daemon --max-workers=2 --stacktrace; then
               exit 0
             fi
             if [ "$attempt" -lt 4 ]; then
@@ -138,7 +136,7 @@ jobs:
       - name: Upload ATÖLYE360 update APK
         uses: actions/upload-artifact@v4
         with:
-          name: ATOLYE360-v3.0.0-UPDATE-APK
+          name: ATOLYE360-v3.3.0-MATRIX-UPDATE-APK
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
