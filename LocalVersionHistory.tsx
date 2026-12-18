@@ -62,7 +62,8 @@ export default function LocalVersionHistory({ projects, root }: Props) {
       } catch {}
     }
     rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    setSnapshots(rows);
+    for (const stale of rows.slice(10)) await FileSystem.deleteAsync(folder + stale.id + '.json', { idempotent: true }).catch(() => {});
+    setSnapshots(rows.slice(0, 10));
   };
 
   useEffect(() => { refresh().catch(() => setSnapshots([])); }, [projectId]);
