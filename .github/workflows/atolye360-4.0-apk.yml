@@ -43,15 +43,15 @@ jobs:
       - name: Generate Android project
         run: npx expo prebuild --platform android --non-interactive
 
-      - name: Build installable debug APK
+      - name: Build installable release APK with embedded JavaScript bundle
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --build-cache --no-daemon --max-workers=2 --no-parallel --console=plain
+          ./gradlew :app:assembleRelease --build-cache --no-daemon --max-workers=2 --no-parallel --console=plain
 
       - name: Verify APK
         run: |
-          test -s android/app/build/outputs/apk/debug/app-debug.apk
+          test -s android/app/build/outputs/apk/release/app-release.apk
           ls -lh android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK artifact
