@@ -179,8 +179,8 @@ try {
       throw new Error('MainApplication.kt içinde React Native host ekleme noktası bulunamadı.');
     }
     mainApplication = mainApplication.replace(hostBodyAnchor,
-      '        override fun getJavaScriptExecutorFactory(): JavaScriptExecutorFactory =\\n' +
-      '          JSCExecutorFactory(packageName, AndroidInfoHelpers.getFriendlyDeviceName())\\n\\n' +
+      '        override fun getJavaScriptExecutorFactory(): JavaScriptExecutorFactory =\n' +
+      '          JSCExecutorFactory(packageName, AndroidInfoHelpers.getFriendlyDeviceName())\n\n' +
       hostBodyAnchor);
 
     const hostFactory = /ReactNativeHostWrapper\.createReactHost\(\s*applicationContext\s*,\s*reactNativeHost\s*\)/;
