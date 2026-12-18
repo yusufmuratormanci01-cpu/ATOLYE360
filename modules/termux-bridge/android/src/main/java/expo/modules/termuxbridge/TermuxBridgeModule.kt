@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Environment
+import android.provider.Settings
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import org.json.JSONObject
@@ -25,6 +26,14 @@ class TermuxBridgeModule : Module() {
       val context = appContext.reactContext ?: throw IllegalStateException("Android bağlamı bulunamadı.")
       val activity = appContext.currentActivity ?: throw IllegalStateException("ATÖLYE360 ekranı bulunamadı. Uygulamayı açıp derlemeyi yeniden başlat.")
       if (activity.isFinishing || activity.isDestroyed) throw IllegalStateException("ATÖLYE360 henüz ön plana dönmedi. Uygulamayı açıp yeniden dene.")
+      if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
+        val settingsIntent = Intent(
+          Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+          Uri.parse("package:" + context.packageName)
+        )
+        activity.startActivity(settingsIntent)
+        throw SecurityException("ATÖLYE360 için Tüm dosyalara erişim izni gerekli. Açılan Android ekranında izni etkinleştir, ATÖLYE360'a dön ve derlemeyi yeniden başlat.")
+      }
       val termuxPackage = "com.termux"
       try {
         context.packageManager.getPackageInfo(termuxPackage, 0)
