@@ -250,14 +250,19 @@ try {
   let gradleConfig = await fs.readFile(gradleProperties, 'utf8').catch(() => '');
   const setGradleProperty = (key, value) => {
     const line = key + '=' + value;
-    const pattern = new RegExp('^' + key.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\  const gradleProperties = path.join(android, 'gradle.properties');
-  let gradleConfig = await fs.readFile(gradleProperties, 'utf8').catch(() => '');
-  const aaptOverride = 'android.aapt2FromMavenOverride=' + aapt2;') + '=.*
-  if (/^android\.aapt2FromMavenOverride=.*$/m.test(gradleConfig)) {
-    gradleConfig = gradleConfig.replace(/^android\.aapt2FromMavenOverride=.*$/m, aaptOverride);
-  } else {
-    gradleConfig += (gradleConfig.endsWith('\n') || !gradleConfig ? '' : '\n') + aaptOverride + '\n';
-  }
+    const pattern = new RegExp('^' + key + '=.*$', 'm');
+    gradleConfig = pattern.test(gradleConfig)
+      ? gradleConfig.replace(pattern, line)
+      : gradleConfig + (gradleConfig && !gradleConfig.endsWith('\n') ? '\n' : '') + line + '\n';
+  };
+  setGradleProperty('newArchEnabled', 'true');
+  setGradleProperty('hermesEnabled', 'false');
+  setGradleProperty('useThirdPartyJSC', 'true');
+  const aaptOverride = 'android.aapt2FromMavenOverride=' + aapt2;
+  const aaptPattern = /^android\.aapt2FromMavenOverride=.*$/m;
+  gradleConfig = aaptPattern.test(gradleConfig)
+    ? gradleConfig.replace(aaptPattern, aaptOverride)
+    : gradleConfig + (gradleConfig && !gradleConfig.endsWith('\n') ? '\n' : '') + aaptOverride + '\n';
   await fs.writeFile(gradleProperties, gradleConfig);
   const gradle = path.join(android, 'gradlew');
   await fs.access(gradle);
