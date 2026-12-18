@@ -391,13 +391,13 @@ export default function App() {
             </>
           )}
 
-          {screen === 'bridge' && <LocalAIBridge projects={projects} root={ROOT} />}
+          {screen === 'bridge' && <LocalAIBridge projects={projects} root={ROOT} db={db} onProjectCreated={() => refreshProjects(db || undefined)} />}
           {screen === 'build' && <BuildCenter projects={projects} root={ROOT} />}
 
           {screen === 'settings' && (
             <>
               <View style={s.hero}><Text style={s.heroEyebrow}>SİSTEM BİLGİSİ</Text><Text style={s.heroTitle}>ATÖLYE360</Text><Text style={s.heroBody}>Yerel öncelikli mobil yazılım atölyesi.</Text></View>
-              <View style={s.settingRow}><Text style={s.settingTitle}>Uygulama sürümü</Text><Text style={s.settingValue}>1.3.1</Text></View>
+              <View style={s.settingRow}><Text style={s.settingTitle}>Uygulama sürümü</Text><Text style={s.settingValue}>1.4.5</Text></View>
               <View style={s.settingRow}><Text style={s.settingTitle}>Depolama modeli</Text><Text style={s.settingValue}>Cihaz içi özel alan</Text></View>
               <View style={s.settingRow}><Text style={s.settingTitle}>Proje veritabanı</Text><Text style={s.settingValue}>SQLite</Text></View>
               <View style={s.settingRow}><Text style={s.settingTitle}>Derleme yaklaşımı</Text><Text style={s.settingValue}>Hibrit (yerel + bulut)</Text></View>
