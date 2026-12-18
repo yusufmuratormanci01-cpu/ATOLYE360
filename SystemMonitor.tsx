@@ -21,7 +21,7 @@ const gb = (n: number) => (n / 1024 / 1024 / 1024).toFixed(1) + ' GB';
 const pct = (used: number, total: number) => total > 0 ? Math.max(0, Math.min(100, Math.round(used / total * 100))) : 0;
 
 function Meter({ label, value, detail }: { label: string; value: number | null; detail: string }) {
-  const width = (value == null ? 0 : value) + '%' as `${number}%`;
+  const width = ((value == null ? 0 : value) + '%') as `${number}%`;
   return <View style={s.meterCard}>
     <View style={s.meterHead}><Text style={s.label}>{label}</Text><Text style={s.value}>{value == null ? '—' : '%' + Math.round(value)}</Text></View>
     <View style={s.track}><View style={[s.fill,{width}]} /></View>
