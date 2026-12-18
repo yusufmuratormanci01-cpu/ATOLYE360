@@ -11,6 +11,18 @@ module.exports = function withTermuxBridge(config) {
       queries.push({ package: [{ $: { "android:name": "com.termux" } }] });
     }
     manifest.queries = queries;
+
+    const permissions = manifest["uses-permission"] || [];
+    const required = [
+      "com.termux.permission.RUN_COMMAND",
+      "android.permission.MANAGE_EXTERNAL_STORAGE"
+    ];
+    for (const permission of required) {
+      if (!permissions.some((item) => item.$ && item.$["android:name"] === permission)) {
+        permissions.push({ $: { "android:name": permission } });
+      }
+    }
+    manifest["uses-permission"] = permissions;
     return config;
   });
 };
