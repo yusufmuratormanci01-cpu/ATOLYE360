@@ -34,12 +34,12 @@ function waitUntilAppIsActive(): Promise<void> {
   });
 }
 
-async function startTermuxBuildInForeground(requestJson: string, script: string) {
+async function startTermuxBuildInForeground(requestJson: string, script: string, approved: boolean) {
   let lastError: any;
   for (let attempt = 0; attempt < 3; attempt++) {
     await waitUntilAppIsActive();
     try {
-      return await TermuxBridge.startBuild(requestJson, script);
+      return await TermuxBridge.startBuild(requestJson, script, approved);
     } catch (error: any) {
       lastError = error;
       const message = String(error?.message || error);
@@ -280,7 +280,7 @@ export default function BuildCenter({ projects, root }: Props) {
       // Queue the Termux launch until Android confirms ATÖLYE360 is resumed.
       // Retry only the Android background-start rejection; never retry real build errors.
       setTermuxBuildStatus('waiting_for_foreground');
-      const started = await startTermuxBuildInForeground(JSON.stringify(body), buildEngine.source);
+      const started = await startTermuxBuildInForeground(JSON.stringify(body), buildEngine.source, true);
       setTermuxBuildStatus(started.status);
       setTermuxBuildStartedAt(Date.now());
       setTermuxBuilding(true);
