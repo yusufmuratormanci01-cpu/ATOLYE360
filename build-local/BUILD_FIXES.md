@@ -1,4 +1,4 @@
-# ATÖLYE360 2.0.0 — Kalıcı düzeltme envanteri
+# ATÖLYE360 2.0.1 — Kalıcı düzeltme envanteri
 
 Bu kayıt, 17–18 Aralık 2026 boyunca Termux ve Android derleme hattında yapılan düzeltmeleri sonraki sürümlerde korumak içindir. Çalıştırılabilir kurallar build-local/build.mjs içinde uygulanır. Bu belge tek başına uygulama kodu değildir.
 
@@ -17,7 +17,7 @@ Bu kayıt, 17–18 Aralık 2026 boyunca Termux ve Android derleme hattında yap�
 ## NDK 27 kök neden düzeltmesi
 - Önceki CXX1101 hatası NDK dizininde source.properties bulunmamasından/eksik NDK kurulumundan kaynaklanıyordu.
 - Sadece local.properties değiştirmek yeterli değildi: React Native `gradle/libs.versions.toml` ve Expo `ExpoRootProjectPlugin.kt` içinde de `27.1.12297006` sabitleri bulunuyordu.
-- NDK 31.0.16996043 ARM64 host paketi source.properties, clang ve CMake toolchain ile doğrulanır; yoksa resmi Linux ARM64 arşivi indirilir, SHA1 kontrolünden geçirilir ve kurulur.
+- NDK 31.0.16996043 ARM64 host paketi source.properties, clang ve CMake toolchain ile doğrulanır. Eksik/bozuksa işlem durur; hiçbir NDK sürümü otomatik indirilmez veya kurulmaz.
 - `~/.bashrc` NDK değişkenleri NDK 31'e sabitlenir.
 - Eski Termux düzeltmesiyle uyum için `toolchains/llvm/prebuilt/bin` yolu `linux-arm64/bin` hedefine bağlanır.
 - React Native sürüm kataloğu, ExpoRootProjectPlugin.kt, app/build.gradle, root build.gradle ve android/local.properties aynı NDK 31 sürümüne sabitlenir.
@@ -47,3 +47,11 @@ Bu düzeltmeler build-local/build.mjs içinden kaldırılmayacak. NDK 27'ye geri
 
 ## Doğrulama sınırı
 GitHub Actions üzerinde çalışan Ubuntu derlemesi Termux cihazındaki gerçek ARM64 NDK ve shell ortamını tek başına doğrulamaz. Termux yerel APK derlemesi ayrıca başarıyla çalıştırılmalı ve aynı betik sürümü telefona aktarılmalıdır.
+
+
+## 2.0.1 güvenlik ve izleme
+- NDK 31.0.16996043 bulunamazsa derleme hata vererek durur; NDK 27 veya başka sürüm indirme/kurma yolu yoktur.
+- Termux'a derleme isteği, betik, günlük/durum dosyaları ve APK çıktısı yazılmadan önce uygulama içinden açık kullanıcı onayı istenir; yerel köprü ayrıca onay parametresini zorunlu tutar.
+- Derleme kaynakları geçici çalışma alanında işlenir; proje kaynak dosyalarının üzerine yazılmaz.
+- Termux izleme paneli sabit 260 dp yüksekliktedir; günlük kaydırılabilir ve metin seçilip kopyalanabilir. Durum mesajı ile gerçek konsol çıktısı ayrı gösterilir.
+- Köprü, son 50.000 karakterlik günlük çıktısını ve gerçek durum mesajını uygulamaya döndürür.
