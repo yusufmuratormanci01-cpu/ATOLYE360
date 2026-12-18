@@ -86,7 +86,7 @@ jobs:
       - name: Upload ATÖLYE360 update APK
         uses: actions/upload-artifact@v4
         with:
-          name: ATOLYE360-v1.4.8-UPDATE-APK
+          name: ATOLYE360-v2.0.0-UPDATE-APK
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
