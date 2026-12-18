@@ -313,7 +313,7 @@ try {
   await fs.writeFile(gradleLog, 'ATÖLYE360 Gradle build log\\n');
   await run('bash', [gradle, task, '--no-daemon', '--max-workers=1', '--no-parallel', '--console=plain', '--stacktrace',
     '-Dorg.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8',
-    '-Dkotlin.compiler.execution.strategy=in-process'], android, {}, gradleLog);
+    '-Pkotlin.compiler.execution.strategy=in-process'], android, {}, gradleLog);
   const artifact = request.profile === 'apk'
     ? path.join(android, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk')
     : path.join(android, 'app', 'build', 'outputs', 'bundle', 'release', 'app-release.aab');
