@@ -136,6 +136,50 @@ try {
   });
   await run(process.execPath, [expoCli, 'prebuild', '--platform', 'android', '--non-interactive'], root);
   const android = path.join(root, 'android');
+
+  // The community JSC package requires explicit runtime-factory wiring on RN 0.81.
+  const findMainApplication = async (dir) => {
+    for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        const found = await findMainApplication(full);
+        if (found) return found;
+      } else if (entry.name === 'MainApplication.kt') {
+        return full;
+      }
+    }
+    return null;
+  };
+  const mainApplicationPath = await findMainApplication(path.join(android, 'app', 'src', 'main', 'java'));
+  if (!mainApplicationPath) throw new Error('JSC kurulumu için MainApplication.kt bulunamadı.');
+  let mainApplication = await fs.readFile(mainApplicationPath, 'utf8');
+  if (!mainApplication.includes('JSCExecutorFactory')) {
+    if (!mainApplication.includes('DefaultReactNativeHost') || !mainApplication.includes('getDefaultReactHost')) {
+      throw new Error('Bu Expo MainApplication.kt şablonu JSC runtime otomatik uyarlamasıyla eşleşmiyor; güvenli derleme durduruldu.');
+    }
+    const imports = [
+      'import com.facebook.react.bridge.JavaScriptExecutorFactory',
+      'import com.facebook.react.modules.systeminfo.AndroidInfoHelpers',
+      'import io.github.reactnativecommunity.javascriptcore.JSCExecutorFactory',
+      'import io.github.reactnativecommunity.javascriptcore.JSCRuntimeFactory'
+    ];
+    const packageEnd = mainApplication.indexOf('\\n');
+    mainApplication = mainApplication.slice(0, packageEnd + 1) + imports.filter(line => !mainApplication.includes(line)).join('\\n') + '\\n' + mainApplication.slice(packageEnd + 1);
+    const hermesFlag = /(override val isHermesEnabled: Boolean = BuildConfig\\.IS_HERMES_ENABLED)/;
+    if (!hermesFlag.test(mainApplication)) {
+      throw new Error('MainApplication.kt içinde React Native Hermes bayrağı bulunamadı; JSC runtime güvenle bağlanamadı.');
+    }
+    mainApplication = mainApplication.replace(hermesFlag,
+      '$1\\n\\n        override fun getJavaScriptExecutorFactory(): JavaScriptExecutorFactory =\\n          JSCExecutorFactory(packageName, AndroidInfoHelpers.getFriendlyDeviceName())');
+    const hostFactory = /getDefaultReactHost\\(\\s*(?:this\\.)?applicationContext\\s*,\\s*reactNativeHost\\s*\\)/;
+    if (!hostFactory.test(mainApplication)) {
+      throw new Error('MainApplication.kt ReactHost oluşturucusu JSC runtime için beklenen biçimde değil.');
+    }
+    mainApplication = mainApplication.replace(hostFactory,
+      'getDefaultReactHost(applicationContext, reactNativeHost, JSCRuntimeFactory())');
+    await fs.writeFile(mainApplicationPath, mainApplication);
+  }
+
   const buildToolsDir = path.join(sdkRoot, 'build-tools', '36.0.0');
   await fs.mkdir(buildToolsDir, { recursive: true });
   for (const tool of ['aapt2', 'aidl', 'zipalign', 'split-select']) {
