@@ -470,7 +470,7 @@ export default function App() {
           {screen === 'settings' && (
             <>
               <View style={s.hero}><Text style={s.heroEyebrow}>SİSTEM BİLGİSİ</Text><Text style={s.heroTitle}>ATÖLYE360</Text><Text style={s.heroBody}>Yerel öncelikli mobil yazılım atölyesi.</Text></View>
-              <View style={s.settingRow}><Text style={s.settingTitle}>Uygulama sürümü</Text><Text style={s.settingValue}>3.4.0</Text></View>
+              <View style={s.settingRow}><Text style={s.settingTitle}>Uygulama sürümü</Text><Text style={s.settingValue}>3.5.0</Text></View>
               <View style={s.settingRow}><Text style={s.settingTitle}>Depolama modeli</Text><Text style={s.settingValue}>Cihaz içi özel alan</Text></View>
               <View style={s.settingRow}><Text style={s.settingTitle}>Proje veritabanı</Text><Text style={s.settingValue}>SQLite</Text></View>
               <View style={s.settingRow}><Text style={s.settingTitle}>Derleme yaklaşımı</Text><Text style={s.settingValue}>Hibrit (yerel + bulut)</Text></View>
