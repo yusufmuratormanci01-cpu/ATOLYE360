@@ -108,14 +108,18 @@ jobs:
           NODE
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install --non-interactive
-      - name: Remove Foojay resolver and verify generated Gradle settings
+      - name: Remove Foojay resolver from generated Android Gradle files
         run: |
-          sed -i '/foojay-resolver-convention/d' android/settings.gradle
-          if grep -q 'foojay-resolver-convention' android/settings.gradle; then
-            echo "Foojay resolver still exists in generated settings.gradle"
+          echo "Checking generated Android Gradle files for Foojay references..."
+          grep -RniE 'foojay-resolver|foojay-resolver-convention' android --include='*.gradle' --include='*.gradle.kts' --include='*.toml' || true
+          find android -type f \\( -name '*.gradle' -o -name '*.gradle.kts' -o -name '*.toml' \\) -print0 | while IFS= read -r -d '' file; do
+            sed -i '/foojay-resolver/d' "$file"
+          done
+          if grep -RniE 'foojay-resolver|foojay-resolver-convention' android --include='*.gradle' --include='*.gradle.kts' --include='*.toml'; then
+            echo "Foojay resolver reference remains in generated Android Gradle files"
             exit 1
           fi
-          echo "Verified generated Gradle settings:"
+          echo "Verified generated settings.gradle:"
           cat android/settings.gradle
       - name: Build ATÖLYE360 update APK (retry transient Maven rate limits)
         working-directory: android
