@@ -376,6 +376,39 @@ export default function BuildCenter({ projects, root }: Props) {
     finally { setBusy(false); }
   };
 
+
+
+  const saveDiagnosticReport = async () => {
+    if (!selected) return;
+    setBusy(true);
+    try {
+      const collected = await collect(root + selected.id + '/');
+      const config = validate(collected), source = inspectSources(collected);
+      const report = {
+        format:'ATOLYE360_DIAGNOSTIC_REPORT_V2',
+        generatedAt:new Date().toISOString(),
+        app:{name:'ATÖLYE360',version:'1.4.6',package:'com.atolye360.workshop'},
+        project:{id:selected.id,name:selected.name},
+        build:{profile,termuxStatus:termuxBuildStatus,startedAt:termuxBuildStartedAt || null,elapsedSeconds:termuxBuildStartedAt ? Math.max(0,Math.floor((Date.now()-termuxBuildStartedAt)/1000)) : null},
+        summary:{scannedFiles:collected.length,errors:config.errors.length + source.errors.length,warnings:source.warnings.length,consoleCharacters:Math.min(termuxBuildLog.length,30000)},
+        errors:[...config.errors,...source.errors],
+        warnings:source.warnings,
+        termuxLog:termuxBuildLog.slice(-30000),
+        scannedPaths:collected.map(file=>file.path),
+        note:'Tanılama raporu kaynak kod içeriklerini veya gizli anahtarları içermez. Konsol çıktısı son 30.000 karakterle sınırlıdır. Raporu aynı ChatGPT sohbetine dosya olarak ekleyebilirsin.'
+      };
+      const directory = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
+      if (!directory.granted) return;
+      const filename = 'ATOLYE360-HATA-' + Date.now() + '.json';
+      const uri = await FileSystem.StorageAccessFramework.createFileAsync(directory.directoryUri,filename,'application/json');
+      await FileSystem.writeAsStringAsync(uri,JSON.stringify(report,null,2),{encoding:FileSystem.EncodingType.UTF8});
+      setFiles(collected); setErrors(report.errors); setWarnings(report.warnings);
+      Alert.alert('Hata raporu kaydedildi',filename + '\n\nDosyayı bu sohbetten ekleyebilirsin. Yeni sohbet açmana gerek yok; bu konuşma ve çalışma bağlamımız korunur.');
+    } catch (error: any) {
+      Alert.alert('Hata raporu kaydedilemedi',error?.message || 'Bilinmeyen hata.');
+    } finally { setBusy(false); }
+  };
+
   return (
     <View style={s.wrap}>
       <View style={s.hero}>
@@ -398,6 +431,7 @@ export default function BuildCenter({ projects, root }: Props) {
         </View>
         <Pressable style={[s.secondary,busy && s.disabled]} onPress={inspect} disabled={busy || !selected}><Text style={s.primaryText}>Projeyi kontrol et</Text></Pressable>
         <Pressable style={[s.secondary,busy && s.disabled]} onPress={exportDiagnosticReport} disabled={busy || !selected}><Text style={s.primaryText}>Hata raporunu dışa aktar</Text></Pressable>
+        <Pressable style={[s.secondary,busy && s.disabled]} onPress={saveDiagnosticReport} disabled={busy || !selected}><Text style={s.primaryText}>Hatayı kaydet (JSON dosyası)</Text></Pressable>
         <View style={s.report}>
           <Text style={s.reportTitle}>Ön kontrol sonucu</Text>
           {errors.length ? errors.map((e,i)=><Text key={'e'+i} style={s.error}>• {e}</Text>) : <Text style={s.ok}>{files.length ? '✓ Kritik yerel kontrol hatası bulunmadı.' : 'Kontrol bekleniyor.'}</Text>}
