@@ -63,7 +63,8 @@ jobs:
           import fs from 'node:fs';
           const source = fs.readFileSync('build-local/build.mjs', 'utf8');
           const required = [
-            "31.0.16996043",\n            "Güvenlik gereği hiçbir NDK sürümü otomatik indirilmeyecek",
+            "31.0.16996043",
+            "Güvenlik gereği hiçbir NDK sürümü otomatik indirilmeyecek",
             "ANDROID_NDK_HOME",
             "ATOLYE360 NDK 31",
             "linux-arm64",
