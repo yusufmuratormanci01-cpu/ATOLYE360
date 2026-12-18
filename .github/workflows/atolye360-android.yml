@@ -108,16 +108,28 @@ jobs:
           NODE
       - name: Generate Android project
         run: CI=1 npx expo prebuild --platform android --no-install
-      - name: Remove Foojay resolver from generated Android Gradle files
-        shell: bash
+      - name: Remove Foojay resolver references safely
         run: |
-          echo "Removing Foojay resolver references from generated Gradle files..."
-          find android -type f \\( -name '*.gradle' -o -name '*.gradle.kts' -o -name '*.toml' \\) -exec sed -i '/foojay-resolver/d' {} +
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("android")
+          needles = ("foojay-resolver", "foojay-resolver-convention")
+          for path in root.rglob("*"):
+              if not path.is_file() or path.suffix not in (".gradle", ".kts", ".toml"):
+                  continue
+              try:
+                  content = path.read_text(encoding="utf-8")
+              except UnicodeDecodeError:
+                  continue
+              lines = content.splitlines(keepends=True)
+              filtered = [line for line in lines if not any(item in line for item in needles)]
+              if filtered != lines:
+                  path.write_text("".join(filtered), encoding="utf-8")
+          PY
           if grep -RniE 'foojay-resolver|foojay-resolver-convention' android --include='*.gradle' --include='*.gradle.kts' --include='*.toml'; then
             echo "Foojay resolver reference remains."
             exit 1
           fi
-          echo "Foojay resolver references removed."
       - name: Build ATÖLYE360 v3.3.0 update APK (retry transient Maven rate limits)
         working-directory: android
         shell: bash
