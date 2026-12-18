@@ -3,9 +3,10 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'rea
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
+import * as SQLite from 'expo-sqlite';
 
 type Project = { id: string; name: string; description: string; created_at: string; updated_at: string };
-type Props = { projects: Project[]; root: string };
+type Props = { projects: Project[]; root: string; db: SQLite.SQLiteDatabase | null; onProjectCreated: () => Promise<void> };
 type SourceFile = { path: string; uri: string; size: number };
 
 const MAX_FILES = 200;
@@ -40,7 +41,7 @@ async function collectFiles(folder: string, prefix = ''): Promise<SourceFile[]> 
   return result;
 }
 
-export default function LocalAIBridge({ projects, root }: Props) {
+export default function LocalAIBridge({ projects, root, db, onProjectCreated }: Props) {
   const [selectedId, setSelectedId] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('Bir proje seç; kaynak paketini ChatGPT\'ye gönder, dönen düzeltme paketini buradan uygula.');
@@ -72,7 +73,7 @@ export default function LocalAIBridge({ projects, root }: Props) {
         format: 'ATOLYE360_AI_WORKSPACE_V1',
         createdAt: new Date().toISOString(),
         project: { id: selected.id, name: selected.name, description: selected.description },
-        instructions: 'Bu projede kıdemli mobil yazılım mühendisi gibi çalış. Önce tüm dosyaları analiz et; gerçek hataları, eksik bağımlılıkları, yanlış import yollarını, güvenlik risklerini ve derlemeyi engelleyen sorunları önem sırasına göre bul. Ardından yalnızca kanıtlanabilir sorunları düzelt; mevcut mimariyi ve kullanıcı arayüzünü gereksiz yere değiştirme. Düzeltilen her dosyanın TAM içeriğini ATOLYE360_AI_PATCH_V1 biçiminde döndür: {format:"ATOLYE360_AI_PATCH_V1",files:[{path:"göreli/yol",content:"dosyanın tam içeriği"}]}. Değişiklik gerekmeyen dosyaları pakete koyma. Silme işlemi desteklenmez. Yanıtta ayrıca bulguları, yapılan düzeltmeleri ve cihazda çalıştırılması gereken testleri kısa raporla.',
+        instructions: 'Mevcut projeyi güncelleyeceksen yalnızca ATOLYE360_AI_PATCH_V1 döndür ve mutlaka project:{id:"'+selected.id+'",name:"'+selected.name+'"} kimliğini aynen koru. PATCH biçimi: {format:"ATOLYE360_AI_PATCH_V1",project:{id:"mevcut kimlik",name:"mevcut ad"},files:[{path:"göreli/yol",content:"dosyanın tam içeriği"}]}. Başka bir projeye ait kimlik kullanma. Kullanıcı yeni ve bağımsız bir uygulama istiyorsa mevcut projeye patch hazırlama; benzersiz project.id ve proje adıyla ATOLYE360_AI_WORKSPACE_V1 tam kaynak paketi döndür. Yeni pakette package.json, app.json veya app.config, App.tsx/App.js/index.js giriş dosyası, kullanılan tüm bileşenler/modüller ve gerekli kaynak dosyaları eksiksiz bulunmalı. Dosya listesini tam ver; yalnızca değişen dosyaları verme. Mevcut projeyi gereksiz yere değiştirme; silme desteklenmez.',
         files: payloadFiles
       };
       const directory = (FileSystem.cacheDirectory || root) + 'atolye360-ai/';
@@ -93,6 +94,72 @@ export default function LocalAIBridge({ projects, root }: Props) {
     }
   };
 
+  const importWorkspace = async () => {
+    if (!db) { Alert.alert('Veritabanı hazır değil', 'Proje kayıt alanı henüz açılamadı.'); return; }
+    setBusy(true);
+    let targetFolder = '';
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/json'], copyToCacheDirectory: true });
+      if (picked.canceled || !picked.assets?.[0]) return;
+      const bundle = JSON.parse(await FileSystem.readAsStringAsync(picked.assets[0].uri));
+      if (bundle.format !== 'ATOLYE360_AI_WORKSPACE_V1' || !Array.isArray(bundle.files) || !bundle.project) {
+        throw new Error('Dosya eksiksiz ATOLYE360_AI_WORKSPACE_V1 paketi değil.');
+      }
+      const sourceId = String(bundle.project.id || '').trim();
+      const name = String(bundle.project.name || '').trim();
+      if (!sourceId || sourceId.length > 128 || !name || name.length > 100) throw new Error('Proje kimliği veya adı eksik.');
+      if (!bundle.files.length || bundle.files.length > MAX_FILES) throw new Error('Kaynak dosyası sayısı 1–200 arasında olmalı.');
+      const seen = new Set<string>();
+      const operations: { path: string; content: string }[] = [];
+      let total = 0;
+      for (const item of bundle.files) {
+        const path = String(item?.path || '');
+        if (!safePath(path)) throw new Error('Güvenli olmayan dosya yolu: ' + path);
+        if (seen.has(path)) throw new Error('Tekrarlanan dosya yolu: ' + path);
+        if (typeof item.content !== 'string') throw new Error(path + ' dosyasının içeriği eksik.');
+        const bytes = unescape(encodeURIComponent(item.content)).length;
+        if (bytes > MAX_FILE_BYTES) throw new Error(path + ' dosyası 512 KB sınırını aşıyor.');
+        total += bytes;
+        if (total > MAX_TOTAL_BYTES) throw new Error('Tam proje paketi 4 MB sınırını aşıyor.');
+        seen.add(path); operations.push({ path, content: item.content });
+      }
+      const hasPackage = seen.has('package.json');
+      const hasAppConfig = ['app.json','app.config.js','app.config.ts'].some(path => seen.has(path));
+      const hasEntry = ['App.tsx','App.js','index.js','index.ts'].some(path => seen.has(path));
+      const missing = [!hasPackage && 'package.json', !hasAppConfig && 'app.json / app.config', !hasEntry && 'App.tsx / App.js / index.js'].filter(Boolean);
+      if (missing.length) throw new Error('Yeni proje eksik kaynak içeriyor: ' + missing.join(', ') + '. Proje oluşturulmadı.');
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      const now = new Date().toISOString();
+      targetFolder = root + id + '/';
+      await FileSystem.makeDirectoryAsync(targetFolder, { intermediates: true });
+      try {
+        for (const operation of operations) {
+          const parts = operation.path.split('/');
+          const fileName = parts.pop()!;
+          const directory = targetFolder + (parts.length ? parts.join('/') + '/' : '');
+          await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
+          await FileSystem.writeAsStringAsync(directory + fileName, operation.content);
+        }
+        await db.runAsync(
+          'INSERT INTO projects (id, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+          id, name, String(bundle.project.description || 'Bağımsız AI proje paketi'), now, now
+        );
+      } catch (error) {
+        await FileSystem.deleteAsync(targetFolder, { idempotent: true }).catch(() => {});
+        targetFolder = '';
+        throw error;
+      }
+      await onProjectCreated();
+      setSelectedId(id);
+      setStatus(name + ' bağımsız proje olarak eklendi: ' + operations.length + ' dosya. Diğer projelere dokunulmadı.');
+      Alert.alert('Yeni proje oluşturuldu', name + ' ayrı proje alanına ' + operations.length + ' dosyayla eklendi.');
+    } catch (error: any) {
+      if (targetFolder) await FileSystem.deleteAsync(targetFolder, { idempotent: true }).catch(() => {});
+      setStatus(error?.message || 'Tam proje paketi içe aktarılamadı.');
+      Alert.alert('Yeni proje oluşturulamadı', error?.message || 'Paket okunamadı.');
+    } finally { setBusy(false); }
+  };
+
   const importPatch = async () => {
     if (!selected) {
       Alert.alert('Proje seç', 'Önce değişiklikleri uygulayacağın projeyi seç.');
@@ -106,6 +173,9 @@ export default function LocalAIBridge({ projects, root }: Props) {
       const patch = JSON.parse(raw);
       if (patch.format !== 'ATOLYE360_AI_PATCH_V1' || !Array.isArray(patch.files)) {
         throw new Error('Dosya ATOLYE360_AI_PATCH_V1 biçiminde değil.');
+      }
+      if (!patch.project || patch.project.id !== selected.id || patch.project.name !== selected.name) {
+        throw new Error('Proje kimliği eşleşmiyor. Bu düzeltme paketi başka bir projeye ait; açık projenin dosyalarına dokunulmadı.');
       }
       if (patch.files.length > MAX_FILES) throw new Error('Tek pakette en fazla 200 dosya uygulanabilir.');
       let total = 0;
@@ -213,8 +283,11 @@ export default function LocalAIBridge({ projects, root }: Props) {
         <Pressable style={[s.primary, (busy || !selected) && s.disabled]} onPress={exportWorkspace} disabled={busy || !selected}>
           {busy ? <ActivityIndicator color="#FFFFFF"/> : <Text style={s.primaryText}>Proje paketini oluştur ve paylaş</Text>}
         </Pressable>
+        <Pressable style={[s.secondary, busy && s.disabled]} onPress={importWorkspace} disabled={busy}>
+          <Text style={s.secondaryText}>Eksiksiz yeni proje paketi içe aktar</Text>
+        </Pressable>
         <Pressable style={[s.secondary, (busy || !selected) && s.disabled]} onPress={importPatch} disabled={busy || !selected}>
-          <Text style={s.secondaryText}>AI hata düzeltme paketini uygula</Text>
+          <Text style={s.secondaryText}>Yalnızca bu projeye ait AI düzeltme paketini uygula</Text>
         </Pressable>
         <Text style={s.status}>{status}</Text>
       </View>
