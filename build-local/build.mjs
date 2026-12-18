@@ -156,29 +156,35 @@ try {
   if (!mainApplicationPath) throw new Error('JSC kurulumu için MainApplication.kt bulunamadı.');
   let mainApplication = await fs.readFile(mainApplicationPath, 'utf8');
   if (!mainApplication.includes('JSCExecutorFactory')) {
-    if (!mainApplication.includes('DefaultReactNativeHost') || !mainApplication.includes('getDefaultReactHost')) {
+    if (!mainApplication.includes('DefaultReactNativeHost') ||
+        !mainApplication.includes('ReactNativeHostWrapper.createReactHost')) {
       throw new Error('Bu Expo MainApplication.kt şablonu JSC runtime otomatik uyarlamasıyla eşleşmiyor; güvenli derleme durduruldu.');
     }
     const imports = [
       'import com.facebook.react.bridge.JavaScriptExecutorFactory',
       'import com.facebook.react.modules.systeminfo.AndroidInfoHelpers',
+      'import com.facebook.react.defaults.DefaultReactHost',
       'import io.github.reactnativecommunity.javascriptcore.JSCExecutorFactory',
       'import io.github.reactnativecommunity.javascriptcore.JSCRuntimeFactory'
     ];
     const packageEnd = mainApplication.indexOf('\\n');
-    mainApplication = mainApplication.slice(0, packageEnd + 1) + imports.filter(line => !mainApplication.includes(line)).join('\\n') + '\\n' + mainApplication.slice(packageEnd + 1);
+    mainApplication = mainApplication.slice(0, packageEnd + 1) +
+      imports.filter(line => !mainApplication.includes(line)).join('\\n') +
+      '\\n' + mainApplication.slice(packageEnd + 1);
+
     const hermesFlag = /(override val isHermesEnabled: Boolean = BuildConfig\\.IS_HERMES_ENABLED)/;
     if (!hermesFlag.test(mainApplication)) {
       throw new Error('MainApplication.kt içinde React Native Hermes bayrağı bulunamadı; JSC runtime güvenle bağlanamadı.');
     }
     mainApplication = mainApplication.replace(hermesFlag,
       '$1\\n\\n        override fun getJavaScriptExecutorFactory(): JavaScriptExecutorFactory =\\n          JSCExecutorFactory(packageName, AndroidInfoHelpers.getFriendlyDeviceName())');
-    const hostFactory = /getDefaultReactHost\\(\\s*(?:this\\.)?applicationContext\\s*,\\s*reactNativeHost\\s*\\)/;
+
+    const hostFactory = /ReactNativeHostWrapper\\.createReactHost\\(\\s*applicationContext\\s*,\\s*reactNativeHost\\s*\\)/;
     if (!hostFactory.test(mainApplication)) {
-      throw new Error('MainApplication.kt ReactHost oluşturucusu JSC runtime için beklenen biçimde değil.');
+      throw new Error('MainApplication.kt ReactHost oluşturucusu beklenen Expo biçiminde değil.');
     }
     mainApplication = mainApplication.replace(hostFactory,
-      'getDefaultReactHost(applicationContext, reactNativeHost, JSCRuntimeFactory())');
+      'DefaultReactHost.getDefaultReactHost(applicationContext, reactNativeHost, JSCRuntimeFactory())');
     await fs.writeFile(mainApplicationPath, mainApplication);
   }
 
