@@ -1,0 +1,29 @@
+name: Validate Termux build script
+
+on:
+  push:
+    branches:
+      - fix/termux-arm64-jsc-build
+    paths:
+      - build-local/build.mjs
+      - .github/workflows/validate-termux-build-script.yml
+  workflow_dispatch:
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check build script syntax
+        run: node --check build-local/build.mjs
+      - name: Verify persistent Termux configuration
+        run: |
+          grep -q "@react-native-community/javascriptcore" build-local/build.mjs
+          grep -q "hermesEnabled', 'false'" build-local/build.mjs
+          grep -q "useThirdPartyJSC', 'true'" build-local/build.mjs
+          grep -q "31.0.16996043" build-local/build.mjs
+          grep -q "aapt2FromMavenOverride" build-local/build.mjs
+          grep -q "--max-workers=1" build-local/build.mjs
