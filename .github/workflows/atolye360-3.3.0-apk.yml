@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - release/3.3.0-apk
+      - main
   workflow_dispatch:
 
 permissions:
