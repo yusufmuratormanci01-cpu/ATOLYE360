@@ -78,6 +78,9 @@ export default function App() {
   const [busy, setBusy] = useState(true);
   const [working, setWorking] = useState(false);
   const [notice, setNotice] = useState('Projelerin cihazında saklanır.');
+  const [dashboardNow, setDashboardNow] = useState(Date.now());
+  useEffect(() => { const timer = setInterval(() => setDashboardNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
+  const dashboardDate = new Date(dashboardNow);
 
   const ensureStorage = useCallback(async () => {
     if (!FileSystem.documentDirectory) throw new Error('Cihazın yerel dosya alanına erişilemiyor.');
@@ -364,32 +367,71 @@ export default function App() {
         <ScrollView contentContainerStyle={s.content}>
           {screen === 'projects' && (
             <>
-              <View style={s.matrixHero}>
-                <Image source={{ uri: MATRIX_HERO_IMAGE }} style={s.matrixHeroImage} resizeMode="cover" />
-                <View style={s.matrixHeroShade} />
-                <View style={s.matrixHeroContent}>
-                  <Text style={s.matrixEyebrow}>◈ MATRIX EDITION · v3.4.0</Text>
-                  <Text style={s.matrixHeroTitle}>ATÖLYE360</Text>
-                  <Text style={s.matrixHeroSub}>KODUNU ÜRET. SINIRLARI AŞ.</Text>
-                  <Text style={s.matrixHeroBody}>Projelerini yönet. Kaynaklarını geliştir. Android uygulamanı üret.</Text>
-                  <View style={s.heroStats}><View><Text style={s.statValue}>{projects.length}</Text><Text style={s.statLabel}>PROJE</Text></View><View><Text style={s.statValue}>3.4.0</Text><Text style={s.statLabel}>SÜRÜM</Text></View><View><Text style={s.statValue}>YEREL</Text><Text style={s.statLabel}>KAYNAK</Text></View></View>
+              <View style={s.dashboardHero}>
+                <View style={s.dashboardBrandRow}>
+                  <View style={s.dashboardLogo}><Text style={s.dashboardLogoText}>◇</Text></View>
+                  <View style={{flex:1}}><Text style={s.dashboardBrand}>ATÖLYE<Text style={{color:'#36B8FF'}}>360</Text></Text><Text style={s.dashboardSub}>MOBİL GELİŞTİRME ATÖLYESİ</Text></View>
+                  <Text style={s.versionPill}>v3.5.0</Text>
+                </View>
+                <Text style={s.clockText}>{dashboardDate.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}</Text>
+                <Text style={s.dateText}>{dashboardDate.toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</Text>
+                <Text style={s.heroTagline}>Fikirden uygulamaya, cebindeki geliştirme atölyesi.</Text>
+              </View>
+
+              <View style={s.metricsGrid}>
+                {[
+                  ['CPU','—','Sistem ölçümü henüz bağlı'],
+                  ['RAM','—','Canlı izleme hazırlanıyor'],
+                  ['DEPOLAMA','Cihaz içi','Yerel proje alanı'],
+                  ['PİL','Android','Durum bilgisi bekleniyor'],
+                  ['SICAKLIK','—','Sensör erişimi bekleniyor']
+                ].map(([label,value,detail]) => (
+                  <View key={label} style={s.metricCard}>
+                    <Text style={s.metricLabel}>{label}</Text><Text style={s.metricValue}>{value}</Text><Text style={s.metricDetail}>{detail}</Text>
+                  </View>
+                ))}
+              </View>
+
+              <View style={s.dashboardSection}>
+                <Text style={s.dashboardSectionTitle}>⚡ Hızlı İşlemler</Text>
+                <View style={s.quickGrid}>
+                  <Pressable style={[s.quickAction,{borderColor:'#16C7F5'}]} onPress={() => {setFormName('');setModal('project');}}><Text style={s.quickIcon}>＋</Text><Text style={s.quickText}>Yeni Proje</Text></Pressable>
+                  <Pressable style={[s.quickAction,{borderColor:'#8B6CFF'}]} onPress={() => {setScreen('projects');}}><Text style={s.quickIcon}>▱</Text><Text style={s.quickText}>Projelerim</Text></Pressable>
+                  <Pressable style={[s.quickAction,{borderColor:'#18D68B'}]} onPress={() => setScreen('build')}><Text style={s.quickIcon}>▶</Text><Text style={s.quickText}>APK Derle</Text></Pressable>
+                  <Pressable style={[s.quickAction,{borderColor:'#F5B83D'}]} onPress={() => setScreen('build')}><Text style={s.quickIcon}>⌘</Text><Text style={s.quickText}>Termux Konsol</Text></Pressable>
                 </View>
               </View>
-              <View style={s.sectionHeader}><Text style={s.sectionTitle}>Projelerim</Text><Text style={s.sectionMeta}>{projects.length} kayıt</Text></View>
-              {projects.length === 0 ? (
-                <View style={s.empty}>
-                  <Text style={s.emptyIcon}>⌘</Text><Text style={s.emptyTitle}>Henüz proje yok</Text>
-                  <Text style={s.emptyBody}>İlk projenizi oluşturun. Dosyalarınız bu cihazda saklanacak.</Text>
-                  <Pressable style={s.primaryButton} onPress={() => { setFormName(''); setModal('project'); }}><Text style={s.primaryText}>＋ İlk projeyi oluştur</Text></Pressable>
-                </View>
-              ) : projects.map(project => (
-                <Pressable key={project.id} style={s.projectCard} onPress={() => openProject(project)}>
-                  <View style={s.projectIcon}><Text style={s.projectIconText}>{project.name.slice(0, 1).toUpperCase()}</Text></View>
-                  <View style={{ flex: 1 }}><Text style={s.projectName}>{project.name}</Text><Text style={s.projectDescription}>{project.description || 'Yerel proje'} · {formatDate(project.updated_at)}</Text></View>
-                  <Pressable hitSlop={12} onPress={() => deleteProject(project)}><Text style={s.more}>•••</Text></Pressable>
-                </Pressable>
-              ))}
-              <View style={s.infoCard}><Text style={s.infoTitle}>Yerel AI kodlama</Text><Text style={s.infoBody}>Proje dosyaları cihazında kalır. AI çalışma paketiyle kod değişiklikleri içe aktarılır; her uygulama öncesinde geri dönüş noktası alınır.</Text></View>
+
+              <View style={s.consolePreview}>
+                <View style={s.consolePreviewHead}><Text style={s.consolePreviewTitle}>›_ TERMUX CANLI KONSOL</Text><Text style={s.consoleLive}>● MODÜLÜ AÇ</Text></View>
+                <Text style={s.consolePreviewText}>$ ATÖLYE360 / Derleme Merkezi</Text>
+                <Text style={s.consolePreviewHint}>Gerçek Termux çıktısı, derleme ilerlemesi ve hata kayıtları için konsolu aç.</Text>
+                <Pressable style={s.consoleOpenButton} onPress={() => setScreen('build')}><Text style={s.consoleOpenText}>Termux Konsolunu Aç  ›</Text></Pressable>
+              </View>
+
+              <View style={s.dashboardSection}>
+                <View style={s.dashboardSectionHeader}><Text style={s.dashboardSectionTitle}>Güncellemeler</Text><Text style={s.updatePill}>3.5.0</Text></View>
+                {[
+                  'Telefon ekranına göre yenilenen ana tema',
+                  'Saat ve tarih göstergesi',
+                  'Hızlı işlemler ve kolay alt menü',
+                  'NDK çakışması için düzeltilmiş derleme motoru',
+                  'Termux konsolu ve derleme merkezi iyileştirmeleri'
+                ].map(item => <View key={item} style={s.updateRow}><Text style={s.updateCheck}>✓</Text><Text style={s.updateText}>{item}</Text></View>)}
+              </View>
+
+              <View style={s.dashboardSection}>
+                <View style={s.dashboardSectionHeader}><Text style={s.dashboardSectionTitle}>Projelerim</Text><Text style={s.sectionMeta}>{projects.length} kayıt</Text></View>
+                {projects.length === 0 ? (
+                  <View style={s.empty}><Text style={s.emptyTitle}>Henüz proje yok</Text><Text style={s.emptyBody}>İlk projenizi oluştur. Dosyaların bu cihazda saklanacak.</Text><Pressable style={s.primaryButton} onPress={() => {setFormName('');setModal('project');}}><Text style={s.primaryText}>＋ İlk projeyi oluştur</Text></Pressable></View>
+                ) : projects.slice(0,4).map(project => (
+                  <Pressable key={project.id} style={s.projectCard} onPress={() => openProject(project)}>
+                    <View style={s.projectIcon}><Text style={s.projectIconText}>{project.name.slice(0,1).toUpperCase()}</Text></View>
+                    <View style={{flex:1}}><Text style={s.projectName}>{project.name}</Text><Text style={s.projectDescription}>{project.description || 'Yerel proje'} · {formatDate(project.updated_at)}</Text></View>
+                    <Text style={s.more}>›</Text>
+                  </Pressable>
+                ))}
+              </View>
             </>
           )}
 
@@ -474,6 +516,40 @@ export default function App() {
 }
 
 const s = StyleSheet.create({
+  dashboardHero:{backgroundColor:'#07182B',borderRadius:24,padding:18,borderWidth:1,borderColor:'#1A5B91',gap:5,overflow:'hidden'},
+  dashboardBrandRow:{flexDirection:'row',alignItems:'center',gap:10,marginBottom:8},
+  dashboardLogo:{width:42,height:42,borderRadius:14,backgroundColor:'#073C67',borderWidth:1,borderColor:'#21B8FF',alignItems:'center',justifyContent:'center'},
+  dashboardLogoText:{color:'#49C8FF',fontSize:30,fontWeight:'900'},
+  dashboardBrand:{color:'#F3F8FF',fontSize:21,fontWeight:'900',letterSpacing:0.4},
+  dashboardSub:{color:'#9DB9D4',fontSize:8,letterSpacing:1.2,marginTop:2},
+  versionPill:{color:'#6EF0BD',backgroundColor:'#073D38',borderColor:'#16B98B',borderWidth:1,borderRadius:20,paddingHorizontal:10,paddingVertical:6,fontSize:11,fontWeight:'900'},
+  clockText:{color:'#EAF6FF',fontSize:48,fontWeight:'300',letterSpacing:1},
+  dateText:{color:'#B6D5EE',fontSize:13,textTransform:'capitalize'},
+  heroTagline:{color:'#65CFFF',fontSize:12,marginTop:12,fontStyle:'italic'},
+  metricsGrid:{flexDirection:'row',flexWrap:'wrap',gap:8},
+  metricCard:{width:'31%',minHeight:83,flexGrow:1,backgroundColor:'#081B30',borderWidth:1,borderColor:'#214E78',borderRadius:15,padding:10,gap:4},
+  metricLabel:{color:'#83BDEB',fontSize:9,fontWeight:'900',letterSpacing:0.7},
+  metricValue:{color:'#F4FAFF',fontSize:15,fontWeight:'900'},
+  metricDetail:{color:'#7F9DB9',fontSize:8,lineHeight:12},
+  dashboardSection:{backgroundColor:'#07182B',borderWidth:1,borderColor:'#1C456B',borderRadius:19,padding:14,gap:11},
+  dashboardSectionHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
+  dashboardSectionTitle:{color:'#F2F8FF',fontSize:16,fontWeight:'900'},
+  quickGrid:{flexDirection:'row',flexWrap:'wrap',gap:9},
+  quickAction:{width:'48%',minHeight:88,flexGrow:1,backgroundColor:'#0B2742',borderWidth:1.5,borderRadius:16,alignItems:'center',justifyContent:'center',gap:5},
+  quickIcon:{color:'#64D5FF',fontSize:29,fontWeight:'700'},
+  quickText:{color:'#F1F7FF',fontSize:12,fontWeight:'800'},
+  consolePreview:{backgroundColor:'#061322',borderRadius:18,borderWidth:1,borderColor:'#2872A7',padding:14,gap:9},
+  consolePreviewHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
+  consolePreviewTitle:{color:'#EAF6FF',fontSize:14,fontWeight:'900'},
+  consoleLive:{color:'#55E8A5',fontSize:9,fontWeight:'900'},
+  consolePreviewText:{color:'#62E6A5',fontFamily:Platform.OS==='android'?'monospace':'Courier',fontSize:12,backgroundColor:'#020B14',padding:10,borderRadius:9},
+  consolePreviewHint:{color:'#91ABC4',fontSize:10,lineHeight:15},
+  consoleOpenButton:{backgroundColor:'#0C4B78',borderRadius:11,padding:12,alignItems:'center'},
+  consoleOpenText:{color:'#EAF7FF',fontSize:12,fontWeight:'900'},
+  updatePill:{color:'#62EFC0',backgroundColor:'#073D38',paddingHorizontal:10,paddingVertical:5,borderRadius:15,fontWeight:'900',fontSize:11},
+  updateRow:{flexDirection:'row',alignItems:'flex-start',gap:9},
+  updateCheck:{color:'#28E79B',fontSize:15,fontWeight:'900'},
+  updateText:{color:'#C7D9EA',fontSize:11,lineHeight:16,flex:1},
   safe: { flex: 1, backgroundColor: '#020905' },
   center: { flex: 1, backgroundColor: '#020905', alignItems: 'center', justifyContent: 'center', gap: 14 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 13, gap: 11, backgroundColor: '#04150B', borderBottomWidth: 1, borderBottomColor: '#0B4D1B' },
