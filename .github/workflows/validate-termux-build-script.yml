@@ -1,6 +1,12 @@
 name: Validate Termux build script
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - build-local/build.mjs
+      - .github/workflows/validate-termux-build-script.yml
   push:
     branches:
       - fix/termux-arm64-jsc-build
