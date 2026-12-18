@@ -206,22 +206,16 @@ try {
   }
   await fs.writeFile(appGradlePath, appGradleText);
 
-  // Define both values before Expo/React Native Gradle plugins are applied.
-  // Some Expo-generated projects do not contain an ext block by default.
-  const ndkExt = "ext {\n    ndkVersion = '" + ndkVersion + "'\n    ndkPath = '" + ndkDir + "'\n}\n";
-  if (/ext\s*\{/.test(rootGradleText)) {
-    if (/ndkVersion\s*=/.test(rootGradleText)) {
-      rootGradleText = rootGradleText.replace(/ndkVersion\s*=\s*['"][^'"]+['"]/, "ndkVersion = '" + ndkVersion + "'");
-    } else {
-      rootGradleText = rootGradleText.replace(/ext\s*\{/, ndkExt);
-    }
-    if (/ndkPath\s*=/.test(rootGradleText)) {
-      rootGradleText = rootGradleText.replace(/ndkPath\s*=\s*['"][^'"]+['"]/, "ndkPath = '" + ndkDir + "'");
-    } else {
-      rootGradleText = rootGradleText.replace(/ext\s*\{/, ndkExt);
-    }
+  // Keep a single, valid ext block with the exact ARM64 NDK path.
+  const ndkVersionLine = "    ndkVersion = '" + ndkVersion + "'";
+  const ndkPathLine = "    ndkPath = '" + ndkDir + "'";
+  if (/ext\\s*\\{/.test(rootGradleText)) {
+    rootGradleText = rootGradleText
+      .replace(/^\\s*ndkVersion\\s*=.*\\n?/gm, '')
+      .replace(/^\\s*ndkPath\\s*=.*\\n?/gm, '')
+      .replace(/ext\\s*\\{/, match => match + "\\n" + ndkVersionLine + "\\n" + ndkPathLine);
   } else {
-    rootGradleText = ndkExt + rootGradleText;
+    rootGradleText = "ext {\\n" + ndkVersionLine + "\\n" + ndkPathLine + "\\n}\\n" + rootGradleText;
   }
   await fs.writeFile(rootGradlePath, rootGradleText);
 
