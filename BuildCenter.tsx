@@ -512,9 +512,9 @@ const s = StyleSheet.create({
   consoleMeta:{color:'#7F9BB1',fontSize:10},
   consoleScroll:{height:260,maxHeight:260,borderRadius:7,backgroundColor:'#020B06',padding:8},
   consoleText:{color:'#B8F7C4',fontSize:10,lineHeight:17,fontFamily:Platform.OS === 'android' ? 'monospace' : 'Courier'},
-  consoleStatus:{color:'#8DD2FF',fontSize:11,fontWeight:'800'},
+  consoleStatus:{color:'#00FF66',fontSize:11,fontWeight:'800'},
   error:{color:'#FFB6A8',fontSize:11,lineHeight:16},
   ok:{color:'#66FF99',fontSize:11,fontWeight:'800'},
-  status:{color:'#8DD2FF',fontSize:10,fontWeight:'800'},
+  status:{color:'#00FF66',fontSize:10,fontWeight:'800'},
   foot:{color:'#728CA3',fontSize:10,lineHeight:16}
 });
