@@ -79,6 +79,25 @@ export default function App() {
   const [working, setWorking] = useState(false);
   const [notice, setNotice] = useState('Projelerin cihazında saklanır.');
   const [dashboardNow, setDashboardNow] = useState(Date.now());
+  const [deviceStorage, setDeviceStorage] = useState('Ölçülüyor…');
+  useEffect(() => {
+    let active = true;
+    const refreshStorage = async () => {
+      try {
+        const [free, total] = await Promise.all([
+          FileSystem.getFreeDiskStorageAsync(),
+          FileSystem.getTotalDiskCapacityAsync()
+        ]);
+        const gb = (value: number) => (value / 1024 / 1024 / 1024).toFixed(1) + ' GB';
+        if (active) setDeviceStorage(gb(free) + ' boş / ' + gb(total));
+      } catch {
+        if (active) setDeviceStorage('Ölçülemiyor');
+      }
+    };
+    refreshStorage();
+    const timer = setInterval(refreshStorage, 15000);
+    return () => { active = false; clearInterval(timer); };
+  }, []);
   useEffect(() => { const timer = setInterval(() => setDashboardNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const dashboardDate = new Date(dashboardNow);
 
@@ -380,11 +399,11 @@ export default function App() {
 
               <View style={s.metricsGrid}>
                 {[
-                  ['CPU','—','Sistem ölçümü henüz bağlı'],
-                  ['RAM','—','Canlı izleme hazırlanıyor'],
-                  ['DEPOLAMA','Cihaz içi','Yerel proje alanı'],
-                  ['PİL','Android','Durum bilgisi bekleniyor'],
-                  ['SICAKLIK','—','Sensör erişimi bekleniyor']
+                  ['CPU','Android API gerekli','Bu sürümde güvenilir canlı ölçüm yok'],
+                  ['RAM','Android API gerekli','Bu sürümde güvenilir canlı ölçüm yok'],
+                  ['DEPOLAMA',deviceStorage,'Cihazın toplam ve boş alanı · 15 sn’de yenilenir'],
+                  ['PİL','Pil API gerekli','Bu sürümde pil yüzdesi okunmuyor'],
+                  ['SICAKLIK','Erişilemiyor','Android uygulama API’si sensör sıcaklığını sunmuyor']
                 ].map(([label,value,detail]) => (
                   <View key={label} style={s.metricCard}>
                     <Text style={s.metricLabel}>{label}</Text><Text style={s.metricValue}>{value}</Text><Text style={s.metricDetail}>{detail}</Text>
@@ -410,14 +429,10 @@ export default function App() {
               </View>
 
               <View style={s.dashboardSection}>
-                <View style={s.dashboardSectionHeader}><Text style={s.dashboardSectionTitle}>Güncellemeler</Text><Text style={s.updatePill}>3.5.0</Text></View>
-                {[
-                  'Telefon ekranına göre yenilenen ana tema',
-                  'Saat ve tarih göstergesi',
-                  'Hızlı işlemler ve kolay alt menü',
-                  'NDK çakışması için düzeltilmiş derleme motoru',
-                  'Termux konsolu ve derleme merkezi iyileştirmeleri'
-                ].map(item => <View key={item} style={s.updateRow}><Text style={s.updateCheck}>✓</Text><Text style={s.updateText}>{item}</Text></View>)}
+                <Text style={s.dashboardSectionTitle}>Geliştirme Durumu</Text>
+                <View style={s.updateRow}><Text style={s.updateCheck}>✓</Text><Text style={s.updateText}>TAMAMLANDI · Tek tema düzeni ve ana ekran düzenlemesi</Text></View>
+                <View style={s.updateRow}><Text style={s.updateCheck}>●</Text><Text style={s.updateText}>ŞU ANDA · Cihaz göstergeleri ve derleme ekranı iyileştirmeleri</Text></View>
+                <View style={s.updateRow}><Text style={s.updateCheck}>○</Text><Text style={s.updateText}>SIRADA · CPU/RAM ve pil için güvenli yerel Android modülü</Text></View>
               </View>
 
               <View style={s.dashboardSection}>
@@ -516,40 +531,40 @@ export default function App() {
 }
 
 const s = StyleSheet.create({
-  dashboardHero:{backgroundColor:'#07182B',borderRadius:24,padding:18,borderWidth:1,borderColor:'#1A5B91',gap:5,overflow:'hidden'},
+  dashboardHero:{backgroundColor:'#061D0C',borderRadius:24,padding:18,borderWidth:1,borderColor:'#087A2A',gap:5,overflow:'hidden'},
   dashboardBrandRow:{flexDirection:'row',alignItems:'center',gap:10,marginBottom:8},
-  dashboardLogo:{width:42,height:42,borderRadius:14,backgroundColor:'#073C67',borderWidth:1,borderColor:'#21B8FF',alignItems:'center',justifyContent:'center'},
-  dashboardLogoText:{color:'#49C8FF',fontSize:30,fontWeight:'900'},
-  dashboardBrand:{color:'#F3F8FF',fontSize:21,fontWeight:'900',letterSpacing:0.4},
-  dashboardSub:{color:'#9DB9D4',fontSize:8,letterSpacing:1.2,marginTop:2},
-  versionPill:{color:'#6EF0BD',backgroundColor:'#073D38',borderColor:'#16B98B',borderWidth:1,borderRadius:20,paddingHorizontal:10,paddingVertical:6,fontSize:11,fontWeight:'900'},
-  clockText:{color:'#EAF6FF',fontSize:48,fontWeight:'300',letterSpacing:1},
-  dateText:{color:'#B6D5EE',fontSize:13,textTransform:'capitalize'},
-  heroTagline:{color:'#65CFFF',fontSize:12,marginTop:12,fontStyle:'italic'},
+  dashboardLogo:{width:42,height:42,borderRadius:14,backgroundColor:'#075A20',borderWidth:1,borderColor:'#00A83B',alignItems:'center',justifyContent:'center'},
+  dashboardLogoText:{color:'#66FF99',fontSize:30,fontWeight:'900'},
+  dashboardBrand:{color:'#FFFFFF',fontSize:21,fontWeight:'900',letterSpacing:0.4},
+  dashboardSub:{color:'#A9C2D7',fontSize:8,letterSpacing:1.2,marginTop:2},
+  versionPill:{color:'#66FF99',backgroundColor:'#063A18',borderColor:'#0B5A20',borderWidth:1,borderRadius:20,paddingHorizontal:10,paddingVertical:6,fontSize:11,fontWeight:'900'},
+  clockText:{color:'#E7FFED',fontSize:48,fontWeight:'300',letterSpacing:1},
+  dateText:{color:'#A9CFAF',fontSize:13,textTransform:'capitalize'},
+  heroTagline:{color:'#00FF66',fontSize:12,marginTop:12,fontStyle:'italic'},
   metricsGrid:{flexDirection:'row',flexWrap:'wrap',gap:8},
-  metricCard:{width:'31%',minHeight:83,flexGrow:1,backgroundColor:'#081B30',borderWidth:1,borderColor:'#214E78',borderRadius:15,padding:10,gap:4},
-  metricLabel:{color:'#83BDEB',fontSize:9,fontWeight:'900',letterSpacing:0.7},
-  metricValue:{color:'#F4FAFF',fontSize:15,fontWeight:'900'},
-  metricDetail:{color:'#7F9DB9',fontSize:8,lineHeight:12},
-  dashboardSection:{backgroundColor:'#07182B',borderWidth:1,borderColor:'#1C456B',borderRadius:19,padding:14,gap:11},
+  metricCard:{width:'31%',minHeight:83,flexGrow:1,backgroundColor:'#04150B',borderWidth:1,borderColor:'#0A3B18',borderRadius:15,padding:10,gap:4},
+  metricLabel:{color:'#8ABF96',fontSize:9,fontWeight:'900',letterSpacing:0.7},
+  metricValue:{color:'#FFFFFF',fontSize:15,fontWeight:'900'},
+  metricDetail:{color:'#83B88E',fontSize:8,lineHeight:12},
+  dashboardSection:{backgroundColor:'#061D0C',borderWidth:1,borderColor:'#0A3B18',borderRadius:19,padding:14,gap:11},
   dashboardSectionHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
-  dashboardSectionTitle:{color:'#F2F8FF',fontSize:16,fontWeight:'900'},
+  dashboardSectionTitle:{color:'#FFFFFF',fontSize:16,fontWeight:'900'},
   quickGrid:{flexDirection:'row',flexWrap:'wrap',gap:9},
-  quickAction:{width:'48%',minHeight:88,flexGrow:1,backgroundColor:'#0B2742',borderWidth:1.5,borderRadius:16,alignItems:'center',justifyContent:'center',gap:5},
-  quickIcon:{color:'#64D5FF',fontSize:29,fontWeight:'700'},
+  quickAction:{width:'48%',minHeight:88,flexGrow:1,backgroundColor:'#082A13',borderWidth:1.5,borderRadius:16,alignItems:'center',justifyContent:'center',gap:5},
+  quickIcon:{color:'#66FF99',fontSize:29,fontWeight:'700'},
   quickText:{color:'#F1F7FF',fontSize:12,fontWeight:'800'},
-  consolePreview:{backgroundColor:'#061322',borderRadius:18,borderWidth:1,borderColor:'#2872A7',padding:14,gap:9},
+  consolePreview:{backgroundColor:'#020B06',borderRadius:18,borderWidth:1,borderColor:'#087A2A',padding:14,gap:9},
   consolePreviewHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
-  consolePreviewTitle:{color:'#EAF6FF',fontSize:14,fontWeight:'900'},
-  consoleLive:{color:'#55E8A5',fontSize:9,fontWeight:'900'},
-  consolePreviewText:{color:'#62E6A5',fontFamily:Platform.OS==='android'?'monospace':'Courier',fontSize:12,backgroundColor:'#020B14',padding:10,borderRadius:9},
-  consolePreviewHint:{color:'#91ABC4',fontSize:10,lineHeight:15},
-  consoleOpenButton:{backgroundColor:'#0C4B78',borderRadius:11,padding:12,alignItems:'center'},
-  consoleOpenText:{color:'#EAF7FF',fontSize:12,fontWeight:'900'},
-  updatePill:{color:'#62EFC0',backgroundColor:'#073D38',paddingHorizontal:10,paddingVertical:5,borderRadius:15,fontWeight:'900',fontSize:11},
+  consolePreviewTitle:{color:'#E7FFED',fontSize:14,fontWeight:'900'},
+  consoleLive:{color:'#00FF66',fontSize:9,fontWeight:'900'},
+  consolePreviewText:{color:'#66FF99',fontFamily:Platform.OS==='android'?'monospace':'Courier',fontSize:12,backgroundColor:'#020B14',padding:10,borderRadius:9},
+  consolePreviewHint:{color:'#8ABF96',fontSize:10,lineHeight:15},
+  consoleOpenButton:{backgroundColor:'#075A20',borderRadius:11,padding:12,alignItems:'center'},
+  consoleOpenText:{color:'#FFFFFF',fontSize:12,fontWeight:'900'},
+  updatePill:{color:'#66FF99',backgroundColor:'#063A18',paddingHorizontal:10,paddingVertical:5,borderRadius:15,fontWeight:'900',fontSize:11},
   updateRow:{flexDirection:'row',alignItems:'flex-start',gap:9},
-  updateCheck:{color:'#28E79B',fontSize:15,fontWeight:'900'},
-  updateText:{color:'#C7D9EA',fontSize:11,lineHeight:16,flex:1},
+  updateCheck:{color:'#00FF66',fontSize:15,fontWeight:'900'},
+  updateText:{color:'#B8E8C0',fontSize:11,lineHeight:16,flex:1},
   safe: { flex: 1, backgroundColor: '#020905' },
   center: { flex: 1, backgroundColor: '#020905', alignItems: 'center', justifyContent: 'center', gap: 14 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 13, gap: 11, backgroundColor: '#04150B', borderBottomWidth: 1, borderBottomColor: '#0B4D1B' },
