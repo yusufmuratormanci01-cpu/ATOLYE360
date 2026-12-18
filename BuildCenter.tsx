@@ -156,7 +156,8 @@ export default function BuildCenter({ projects, root }: Props) {
   const [termuxBuilding, setTermuxBuilding] = useState(false);
   const [termuxBuildStatus, setTermuxBuildStatus] = useState('');
   const [termuxBuildStartedAt, setTermuxBuildStartedAt] = useState(0);
-  const [termuxBuildLog, setTermuxBuildLog] = useState('');\n  const [termuxBuildMessage, setTermuxBuildMessage] = useState('');
+  const [termuxBuildLog, setTermuxBuildLog] = useState('');
+  const [termuxBuildMessage, setTermuxBuildMessage] = useState('');
   const [clockNow, setClockNow] = useState(Date.now());
   const [buildHistory, setBuildHistory] = useState<number[]>([]);
   const historyUri = (FileSystem.documentDirectory || '') + 'atolye360/build-duration-history.json';
