@@ -30,12 +30,16 @@ const heartbeat = setInterval(() => {
     .catch(() => {});
 }, 15_000);
 heartbeat.unref?.();
-const run = (command, args, cwd, env = {}) => new Promise((resolve, reject) => {
+const run = (command, args, cwd, env = {}, logFile = null) => new Promise((resolve, reject) => {
   // Termux injects LD_PRELOAD for its shell environment; native NDK host tools
   // must not inherit it or the ARM64 clang linker can fail at startup.
   const childEnv = { ...process.env, ...env };
   delete childEnv.LD_PRELOAD;
-  const child = spawn(command, args, { cwd, env: childEnv, stdio: 'inherit' });
+  const child = spawn(command, args, { cwd, env: childEnv, stdio: logFile ? ['inherit', 'pipe', 'pipe'] : 'inherit' });
+  if (logFile) {
+    child.stdout.on('data', chunk => { process.stdout.write(chunk); fs.appendFile(logFile, chunk).catch(() => {}); });
+    child.stderr.on('data', chunk => { process.stderr.write(chunk); fs.appendFile(logFile, chunk).catch(() => {}); });
+  }
   child.on('error', reject);
   child.on('close', code => code === 0 ? resolve() : reject(new Error(command + ' işlemi ' + code + ' koduyla bitti.')));
 });
@@ -75,10 +79,33 @@ try {
   const pkg = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
   const app = JSON.parse(await fs.readFile(path.join(root, 'app.json'), 'utf8'));
   if (!pkg.dependencies?.expo || !app.expo?.android?.package) fail('Expo bağımlılığı veya Android paket kimliği eksik.');
-  if (!process.env.ANDROID_HOME && !process.env.ANDROID_SDK_ROOT) fail('ANDROID_HOME / ANDROID_SDK_ROOT tanımlı değil. Android SDK kurulumunu kontrol et.');
-  if (!process.env.JAVA_HOME) console.warn('UYARI: JAVA_HOME tanımlı değil; sistem Java kurulumu kullanılacak.');
-  const sdkRoot = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
+
+  // Termux defaults: make the already-installed Android/Java toolchain explicit.
   const termuxPrefix = process.env.PREFIX;
+  const homeDir = process.env.HOME || '';
+  if (!process.env.JAVA_HOME && termuxPrefix) {
+    const java17 = path.join(termuxPrefix, 'lib', 'jvm', 'java-17-openjdk');
+    try { await fs.access(path.join(java17, 'bin', 'javac')); process.env.JAVA_HOME = java17; } catch {}
+  }
+  if (!process.env.ANDROID_HOME && !process.env.ANDROID_SDK_ROOT && homeDir) {
+    const localSdk = path.join(homeDir, 'android-sdk');
+    try { await fs.access(path.join(localSdk, 'platforms', 'android-36', 'android.jar')); process.env.ANDROID_HOME = localSdk; } catch {}
+  }
+  if (!process.env.ANDROID_HOME && !process.env.ANDROID_SDK_ROOT) fail('Android SDK bulunamadı: ANDROID_HOME / ANDROID_SDK_ROOT tanımlı değil.');
+  if (!process.env.JAVA_HOME) fail('Java 17 bulunamadı. Termux OpenJDK 17 kurulumu kontrol edilmeli.');
+  const sdkRoot = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
+  process.env.ANDROID_HOME = sdkRoot;
+  process.env.ANDROID_SDK_ROOT = sdkRoot;
+  if (!termuxPrefix) throw new Error('Termux PREFIX ortam değişkeni bulunamadı.');
+
+  // RN 0.81+ on this ARM64 Termux build uses the community JSC package.
+  pkg.dependencies = pkg.dependencies || {};
+  pkg.dependencies['@react-native-community/javascriptcore'] = '0.2.0';
+  app.expo = app.expo || {};
+  app.expo.jsEngine = 'jsc';
+  app.expo.newArchEnabled = true;
+  await fs.writeFile(path.join(root, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
+  await fs.writeFile(path.join(root, 'app.json'), JSON.stringify(app, null, 2) + '\n');
   if (!termuxPrefix) throw new Error('Termux PREFIX ortam değişkeni bulunamadı.');
   await fs.access(path.join(sdkRoot, 'platforms', 'android-36', 'android.jar')).catch(() => {
     throw new Error('Android SDK Platform 36 bulunamadı.');
@@ -221,6 +248,54 @@ try {
   }
   const gradleProperties = path.join(android, 'gradle.properties');
   let gradleConfig = await fs.readFile(gradleProperties, 'utf8').catch(() => '');
+  const setGradleProperty = (key, value) => {
+    const line = key + '=' + value;
+    const pattern = new RegExp('^' + key.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\  const gradleProperties = path.join(android, 'gradle.properties');
+  let gradleConfig = await fs.readFile(gradleProperties, 'utf8').catch(() => '');
+  const aaptOverride = 'android.aapt2FromMavenOverride=' + aapt2;') + '=.*
+  if (/^android\.aapt2FromMavenOverride=.*$/m.test(gradleConfig)) {
+    gradleConfig = gradleConfig.replace(/^android\.aapt2FromMavenOverride=.*$/m, aaptOverride);
+  } else {
+    gradleConfig += (gradleConfig.endsWith('\n') || !gradleConfig ? '' : '\n') + aaptOverride + '\n';
+  }
+  await fs.writeFile(gradleProperties, gradleConfig);
+  const gradle = path.join(android, 'gradlew');
+  await fs.access(gradle);
+  await fs.chmod(gradle, 0o755);
+  const task = request.profile === 'apk' ? ':app:assembleDebug' : ':app:bundleRelease';
+  await setStatus('building', 'Gradle APK derlemesi çalışıyor.');
+  const gradleLog = path.join(root, 'build-gradle.log');
+  await fs.writeFile(gradleLog, 'ATÖLYE360 Gradle build log\\n');
+  await run('bash', [gradle, task, '--no-daemon', '--max-workers=1', '--no-parallel', '--console=plain', '--stacktrace',
+    '-Dorg.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8',
+    '-Dkotlin.compiler.execution.strategy=in-process'], android, {}, gradleLog);
+  const artifact = request.profile === 'apk'
+    ? path.join(android, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk')
+    : path.join(android, 'app', 'build', 'outputs', 'bundle', 'release', 'app-release.aab');
+  const stat = await fs.stat(artifact);
+  if (!stat.isFile() || stat.size < 1024) fail('Derleme çıktısı geçersiz veya boş.');
+  const ext = request.profile === 'apk' ? 'apk' : 'aab';
+  const safeProject = String(request.project?.name || 'atolye360').replace(/[^a-zA-Z0-9_-]/g, '-');
+  let outputDir = process.env.ATOLYE360_OUTPUT_DIR || path.join(process.env.HOME || process.cwd(), 'storage', 'downloads', 'ATOLYE360');
+  try { await fs.mkdir(outputDir, { recursive: true }); }
+  catch { outputDir = path.resolve('atolye360-output'); await fs.mkdir(outputDir, { recursive: true }); }
+  const output = path.join(outputDir, request.profile === 'apk' ? 'ATOLYE360-latest.apk' : safeProject + '-' + Date.now() + '.' + ext);
+  await fs.copyFile(artifact, output);
+  await setStatus('success', 'APK başarıyla oluşturuldu.', { outputPath: output, sizeBytes: stat.size });
+  console.log('\\nBAŞARILI: ' + output);
+  console.log('ATÖLYE360 > Derleme Merkezi > APK dosyası seç ve içe aktar adımıyla APK uygulamaya geri alınabilir.');
+  clearInterval(heartbeat);
+} catch (error) {
+  clearInterval(heartbeat);
+  await setStatus('failed', error?.message || String(error)).catch(() => {});
+  fail(error?.message || String(error));
+}
+, 'm');
+    gradleConfig = pattern.test(gradleConfig) ? gradleConfig.replace(pattern, line) : gradleConfig.replace(/\\s*$/, '\\n') + line + '\\n';
+  };
+  setGradleProperty('newArchEnabled', 'true');
+  setGradleProperty('hermesEnabled', 'false');
+  setGradleProperty('useThirdPartyJSC', 'true');
   const aaptOverride = 'android.aapt2FromMavenOverride=' + aapt2;
   if (/^android\.aapt2FromMavenOverride=.*$/m.test(gradleConfig)) {
     gradleConfig = gradleConfig.replace(/^android\.aapt2FromMavenOverride=.*$/m, aaptOverride);
