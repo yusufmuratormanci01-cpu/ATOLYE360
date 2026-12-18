@@ -253,13 +253,13 @@ try {
   // Keep a single, valid ext block with the exact ARM64 NDK path.
   const ndkVersionLine = "    ndkVersion = '" + ndkVersion + "'";
   const ndkPathLine = "    ndkPath = '" + ndkDir + "'";
-  if (/ext\\s*\\{/.test(rootGradleText)) {
+  if (/ext\s*\{/.test(rootGradleText)) {
     rootGradleText = rootGradleText
-      .replace(/^\\s*ndkVersion\\s*=.*\\n?/gm, '')
-      .replace(/^\\s*ndkPath\\s*=.*\\n?/gm, '')
-      .replace(/ext\\s*\\{/, match => match + "\\n" + ndkVersionLine + "\\n" + ndkPathLine);
+      .replace(/^\s*ndkVersion\s*=.*\n?/gm, '')
+      .replace(/^\s*ndkPath\s*=.*\n?/gm, '')
+      .replace(/ext\s*\{/, match => match + "\n" + ndkVersionLine + "\n" + ndkPathLine);
   } else {
-    rootGradleText = "ext {\\n" + ndkVersionLine + "\\n" + ndkPathLine + "\\n}\\n" + rootGradleText;
+    rootGradleText = "ext {\n" + ndkVersionLine + "\n" + ndkPathLine + "\n}\n" + rootGradleText;
   }
   await fs.writeFile(rootGradlePath, rootGradleText);
 
